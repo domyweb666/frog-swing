@@ -13,7 +13,10 @@ const Difficulty := preload("res://scripts/game/difficulty.gd")
 
 const SEEDS := [11, 22, 33, 44, 55, 66, 77, 88, 99, 110]
 const RUN_LIMIT_SECONDS := 90.0
-const EXPECTED_CHECKS := 85
+const EXPECTED_CHECKS := 86
+## 開頭幾段要留滿窗口；幾何條件太差湊不滿的段落最多佔百分之幾
+const EARLY_SEGMENTS := 5
+const EARLY_TIGHT_PERCENT := 10
 ## 機器人覺得舌頭多長以內可以點
 const BOT_ROPE := 270.0
 ## 兩段式時機器人放開的角度（弧度）
@@ -250,7 +253,7 @@ func _same_table(a: Dictionary, b: Dictionary) -> bool:
 	return true
 
 
-# ---- 關卡：同種子同關卡、第一段就有障礙物、間距長短不一、每一段都有路 ----
+# ---- 關卡：同種子同關卡、前三段不放障礙物、開頭的窗口夠寬、間距長短不一、每一段都有路 ----
 func _test_levels() -> void:
 	print("[關卡生成]")
 	var level: Node2D = main.level
@@ -267,7 +270,9 @@ func _test_levels() -> void:
 	while level.route_log.size() < 1500:
 		level.update(level._last.x)
 	_check(level.route_failures == 0, "1500 個接點裡有 %d 段沒有路" % level.route_failures)
-	var empty_first := 0
+	var early_obstacles := 0
+	var early_tight := 0
+	var early_total := 0
 	var failures := 0
 	var gaps: Array[float] = []
 	for s in range(1, 201):
@@ -278,14 +283,19 @@ func _test_levels() -> void:
 		var first: Node2D = main.anchors.active[0]
 		var second: Node2D = main.anchors.active[1]
 		gaps.append(second.position.x - first.position.x)
-		var has := false
+		# 新手要先學會盪和黏：前三段飛行什麼都不放
+		var fourth: Node2D = main.anchors.active[3]
 		for o in level.obstacles:
-			if o.position.x < second.position.x + 60.0:
-				has = true
-		if not has:
-			empty_first += 1
+			if o.position.x < fourth.position.x - 40.0:
+				early_obstacles += 1
+		# 開頭幾段，放手和按下早一點晚一點的八種組合都要過得去
+		for i in EARLY_SEGMENTS:
+			early_total += 1
+			if level.route_log[i].z < level.SIDE_COUNT:
+				early_tight += 1
 	gaps.sort()
-	_check(empty_first == 0, "第一段飛行就要有障礙物，200 關裡有 %d 關沒有" % empty_first)
+	_check(early_obstacles == 0, "前三段飛行不該有障礙物，200 關裡放了 %d 個" % early_obstacles)
+	_check(early_tight * 100 <= early_total * EARLY_TIGHT_PERCENT, "開頭 %d 段的窗口要夠寬，%d 段裡有 %d 段沒留滿" % [EARLY_SEGMENTS, early_total, early_tight])
 	_check(gaps[-1] - gaps[0] > 50.0, "接點間距要長短不一")
 	_check(failures == 0, "每一段都要找得到過得去的路線，沒找到 %d 次" % failures)
 	main.restart()
@@ -392,6 +402,8 @@ func _test_bot_runs() -> void:
 		main.restart()
 		await _tick()
 		_grab_prev_index = -1
+		# 上一局剛好在放手後一兩格結束的話，別拿這一局起跳的速度去比
+		_rel_wait = 0
 		main.phase = Main.Phase.PLAYING
 		frog.launch()
 		while main.phase == Main.Phase.PLAYING and main.elapsed < RUN_LIMIT_SECONDS:

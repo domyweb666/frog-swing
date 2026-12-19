@@ -2,6 +2,8 @@ extends Node2D
 ## 無限關卡：照青蛙的位置往前補接點與障礙物，後面的回收。
 ## 不是純亂數：生成器自己帶一隻看不見的青蛙，用跟真的青蛙一樣的物理走一條「參考路線」，
 ## 障礙物只准放在參考路線的空隙之外，所以每一段至少有一條過得去的路線。
+## 空隙不是一條線，是一塊：放手早一點晚一點、按下早一點晚一點的九種組合都要過得去（_side_routes），
+## 上一段按得偏早、偏晚的人接下來那一段也要過得去（_carry_route）。
 ## 難度只看第幾個接點（scripts/game/difficulty.gd），不看玩家，同一個種子一定是同一關。
 
 const ObstacleScene := preload("res://scenes/obstacles/Spike.tscn")
@@ -49,12 +51,19 @@ const REF_PASSES := 3
 const FIRST_HANG_TICKS := 480
 ## 陷阱段的正解窗口離 45 度放手那一刻至少再多幾格（一格 1/120 秒），鋸齒才擺得進去
 const TRAP_GAP := 5
+## 陷阱段保證的窗口是一般段落的幾成：窗口太寬的話正解離 45 度太遠，根本排不出陷阱。
+## 鋸齒只擋 45 度那條路，從它上面或下面過去的路實際上比保證的寬
+const TRAP_WINDOW := 0.6
 ## 按下的時間窗是放手的幾倍：按太早舌頭太長會掃到荊棘，要多給一點
 const PRESS_WINDOW := 1.5
 ## 為了找「早晚都過得去」的路線最多試幾條，免得生成時卡一下
 const REF_SIDE_TRIES := 10
 ## 貼著邊放的障礙物，重算一次會差一點點小數，不算擋路
 const ROUTE_SLACK := 0.5
+## 窗口裡除了正中間以外有幾條旁邊路線：放手早／準／晚 × 按下早／準／晚
+const SIDE_COUNT := 8
+## 參考青蛙黏住下一個接點時，舌頭最好不要比這個短：太短會轉得很快，下一段放手的時機只剩一瞬間
+const REF_ROPE_COMFORT := 170.0
 
 ## 0 = 每局不同；填別的數字就每局都一樣（測試用）
 @export var seed_value := 0
@@ -72,18 +81,24 @@ var _last := Vector2.ZERO
 var _spawned := 0
 
 ## 參考路線的紀錄，測試用來重播：第 i 項是黏住第 i 個接點後過幾格放手、放手後過幾格按下、
-## 早放晚放早按晚按四種裡有幾種也過得去
+## 窗口裡八條旁邊路線有幾條也過得去
 var route_log: Array[Vector3i] = []
 ## 找不到參考路線、只好挪動接點幾次／怎麼挪都沒用幾次（後者一定要是 0）
 var route_moves := 0
 var route_failures := 0
 ## 有幾段找不到「早晚都過得去」的路線，只好收窗口比較窄的
 var route_tight := 0
+## 放了幾顆真的擋在 45 度放手那條路上的鋸齒
+var route_traps := 0
+## 最後生成的那一段的參考路線和旁邊路線（tests/probe.gd 畫示意圖用）
+var last_route := {}
 ## 參考青蛙：剛黏住 _last 那一刻的擺盪狀態，和正在試的位置、速度
 var _ref_swing := SwingPhysics.new()
 var _ref_pos := Vector2.ZERO
 var _ref_vel := Vector2.ZERO
 var _next_arcs: Array[PackedVector2Array] = []
+## 上一段按得偏早（舌頭長）和偏晚（舌頭短）的人，剛黏住 _last 那一刻的擺盪狀態
+var _carry: Array[SwingPhysics] = []
 
 
 func reset(start: Vector2) -> void:
@@ -100,6 +115,8 @@ func reset(start: Vector2) -> void:
 	route_moves = 0
 	route_failures = 0
 	route_tight = 0
+	route_traps = 0
+	_carry.clear()
 	# 第一個接點位置固定，起跳後一定抓得到
 	_last = Vector2(start.x + 290.0, tuning.anchor_y_min + 60.0)
 	anchors.spawn(_last, 0)
@@ -134,9 +151,11 @@ func _spawn_next() -> void:
 	var dy_pick := _rng.randf_range(minf(tuning.height_step_min, step), step)
 	if _rng.randf() < 0.5:
 		dy_pick = -dy_pick
-	if _last.y + dy_pick < tuning.anchor_y_min or _last.y + dy_pick > tuning.anchor_y_max:
+	# 接點越低，舌頭能用的長度越短（太長會掃到荊棘），所以最低能到哪裡也跟著難度走
+	var low := minf(tuning.anchor_y_max, difficulty.value("anchor_low_px", index))
+	if _last.y + dy_pick < tuning.anchor_y_min or _last.y + dy_pick > low:
 		dy_pick = -dy_pick
-	var y := clampf(_last.y + dy_pick, tuning.anchor_y_min, tuning.anchor_y_max)
+	var y := clampf(_last.y + dy_pick, tuning.anchor_y_min, low)
 	var spread := difficulty.value("route_spread_deg", index)
 	# 正解不是偏早就是偏晚，不會剛好落在 45 度附近，永遠同一個角度放手才過不了關
 	var off := _rng.randf_range(spread * 0.6, spread)
@@ -161,6 +180,7 @@ func _spawn_next() -> void:
 		route_failures += 1
 		push_error("第 %d 個接點找不到過得去的路線（種子 %d）" % [_spawned, seed_value])
 		_restart_ref(next)
+	last_route = route
 	anchors.spawn(next, _rng.randi_range(0, 2))
 	_spawned += 1
 	if obstacles_enabled and not route.is_empty():
@@ -169,8 +189,8 @@ func _spawn_next() -> void:
 
 
 ## 障礙物不是亂放的。青蛙從 a 到 b 的路線是：掛在 a 下面盪 → 放開 → 飛一段 → 點一下黏住 b。
-## 每一段先有一條走得通的參考路線，再算出放手或按下「早一點、晚一點」的四條旁邊路線，
-## 障礙物從參考路線往外推，推到這五條都過得去為止。所以：
+## 每一段先有一條走得通的參考路線，再算出放手和按下「早一點、準時、晚一點」的八條旁邊路線，
+## 加上上一段按得偏早、偏晚的人會走的路線，障礙物從參考路線往外推，推到這些全部過得去為止。所以：
 ## - 上方鋸齒：太晚放開（衝太高）會撞到
 ## - 下方鋸齒：太早放開（又平又低）會撞到
 ## - 地刺：放在 b 的正下方，黏 b 的時候舌頭太長會掃到
@@ -179,7 +199,6 @@ func _spawn_obstacles(b: Vector2, index: int, route: Dictionary) -> void:
 	# 正解偏晚放手（飛得高）時，習慣 45 度放手的人飛在下面，陷阱就放下面；偏早就放上面
 	var trap_low: bool = route.angle > tuning.ref_ideal_angle
 	var has_low := false
-	var placed := 0
 	# 該抽的先全部抽好，不管後面用不用得到，抽的次數才固定
 	var extra_roll := _rng.randf() * 1000.0
 	var spike_roll := _rng.randf() * 1000.0
@@ -188,21 +207,15 @@ func _spawn_obstacles(b: Vector2, index: int, route: Dictionary) -> void:
 
 	if route.has("trap"):
 		if _try_saw(route, index, along, trap_low, true):
-			placed += 1
+			route_traps += 1
 			has_low = trap_low
 	# 本來就沒有餘裕的段落不再加鋸齒
-	if route.sides.size() == 4 and extra_roll < difficulty.value("saw_extra_permille", index):
+	if route.sides.size() == SIDE_COUNT and extra_roll < difficulty.value("saw_extra_permille", index):
 		if _try_saw(route, index, along, not trap_low, false):
-			placed += 1
 			has_low = has_low or not trap_low
 	# 同一段不同時放下方鋸齒和地刺，免得下面整個封死
 	if not has_low and spike_roll < difficulty.value("spike_permille", index):
-		if _try_spike(route, index, b, spike_shift):
-			placed += 1
-	# 第一段一定要有東西：不留暖身
-	if index == 0 and placed == 0:
-		if not _try_spike(route, index, b, spike_shift) and not _try_saw(route, index, along, trap_low, true):
-			_try_saw(route, index, along, not trap_low, false)
+		_try_spike(route, index, b, spike_shift)
 
 
 func _try_saw(route: Dictionary, index: int, along: float, low: bool, trap: bool) -> bool:
@@ -226,6 +239,8 @@ func _try_spike(route: Dictionary, index: int, b: Vector2, shift: Vector2) -> bo
 	h = minf(h, _spike_room(x, route.path, REF_REACH))
 	for side: Dictionary in route.sides:
 		h = minf(h, _spike_room(x, side.path, SIDE_REACH))
+	for path: PackedVector2Array in route.carried:
+		h = minf(h, _spike_room(x, path, SIDE_REACH))
 	if h < 50.0:
 		return false
 	_place(Obstacle.Kind.SPIKE, Vector2(x, tuning.ground_y), h)
@@ -238,13 +253,15 @@ func _saw_spot(route: Dictionary, along: float, clear: float, bob: float, dir: f
 	var around: Array[PackedVector2Array] = route.arcs.duplicate()
 	for side: Dictionary in route.sides:
 		around.append(side.path)
+	around.append_array(route.carried)
 	var habits: Array[PackedVector2Array] = route.habits
 	if not trap or habits.is_empty():
 		var path: PackedVector2Array = route.path
 		return _push_clear(path[roundi(lerpf(route.release, route["catch"], lerpf(SAW_ALONG_MIN, SAW_ALONG_MAX, along)))], route.path, around, clear, bob, dir)
 	# 沿著最慢和最快那兩條路各試幾個位置，從 along 開始繞一圈，挑擋到最多條的
+	# 一條都擋不到的位置不算陷阱，不放
 	var best := Vector2(0.0, -INF)
-	var most := -1
+	var most := 0
 	for i in HABIT_TRIES:
 		var line := habits[i % mini(HABIT_SPEEDS.size(), habits.size())]
 		var p := _push_clear(line[int(fposmod(along + float(i) / HABIT_TRIES, 1.0) * (line.size() - 1))], route.path, around, clear, bob, dir)
@@ -307,7 +324,7 @@ func _ref_launch(start: Vector2) -> void:
 ## 從黏住 _last 的狀態出發，找一組「第幾格放手、第幾格按下」黏得到 target 而且沿路沒東西擋。
 ## 先試想要的角度和舌頭長度，不行再往兩邊找。找不到回傳空的。
 ## trap：這一段要放陷阱，正解的整個窗口都要落在「45 度放手」那一刻之前或之後；做不到就當一般段落。
-## window：放手或按下早、晚這麼多格也要過得去。四種都過得去的優先，真的沒有才收只過得去正中間的。
+## window：放手和按下早、晚這麼多格也要過得去。八種組合都過得去、黏住時舌頭又不會太短的優先，真的沒有才收差一點的。
 func _find_route(target: Vector2, angle: float, rope: float, window: int, trap: bool) -> Dictionary:
 	var swing := _ref_copy(_ref_swing)
 	var track: Array[Dictionary] = []
@@ -319,14 +336,15 @@ func _find_route(target: Vector2, angle: float, rope: float, window: int, trap: 
 		# 掛在 _last 下面盪的過程，盪到第 trip 次往前為止；這一趟沒路才往下算下一趟
 		_swing_until_pass_ends(swing, trip, track, swing_path)
 		if trap and trip == 0:
-			for release in _trap_releases(track, angle, window):
+			var narrow := maxi(roundi(window * TRAP_WINDOW), 1)
+			for release in _trap_releases(track, angle, narrow):
 				for shift: float in [0.0, -30.0, 30.0]:
 					var aim := rope + shift
 					var found := _try_route(track[release], swing_path, release + 1, target, aim, -1)
 					if found.is_empty() or not _is_route_free(found.path, REF_REACH):
 						continue
-					found.sides = _side_routes(track, swing_path, release, target, aim, found.press, window, 4)
-					if found.sides.size() == 4:
+					found.sides = _side_routes(track, swing_path, release, target, aim, found.press, narrow, SIDE_COUNT)
+					if found.sides.size() == SIDE_COUNT:
 						found.angle = rad_to_deg(track[release].theta)
 						found["pass"] = trip
 						found.trap = true
@@ -347,10 +365,12 @@ func _find_route(target: Vector2, angle: float, rope: float, window: int, trap: 
 			tries += 1
 			found.angle = rad_to_deg(track[release].theta)
 			found["pass"] = trip
-			found.sides = _side_routes(track, swing_path, release, target, aim, found.press, window, 0 if spare.is_empty() else spare.sides.size() + 1)
-			if found.sides.size() == 4:
+			found.sides = _side_routes(track, swing_path, release, target, aim, found.press, window, 0 if spare.is_empty() else spare.sides.size())
+			var comfy: bool = found.arrived.length >= REF_ROPE_COMFORT
+			if found.sides.size() == SIDE_COUNT and comfy:
 				return _take_route(found, track)
-			if spare.is_empty() or found.sides.size() > spare.sides.size():
+			found.score = found.sides.size() * 2 + (1 if comfy else 0)
+			if spare.is_empty() or found.score > spare.score:
 				spare = found
 			if tries >= REF_SIDE_TRIES:
 				return _take_tight(spare, track)
@@ -363,7 +383,8 @@ func _find_route(target: Vector2, angle: float, rope: float, window: int, trap: 
 
 
 func _take_tight(spare: Dictionary, track: Array[Dictionary]) -> Dictionary:
-	route_tight += 1
+	if spare.sides.size() < SIDE_COUNT:
+		route_tight += 1
 	return _take_route(spare, track)
 
 
@@ -430,9 +451,17 @@ func _take_route(found: Dictionary, track: Array[Dictionary]) -> Dictionary:
 			hang.step(REF_DT, tuning.gravity, tuning.swing_damping, tuning.swing_pump_accel, tuning.max_forward_speed)
 			rest.append(hang.get_position())
 		found.arcs.append(rest)
+	found.carried = [] as Array[PackedVector2Array]
+	for state in _carry:
+		var path := _carry_route(state, found)
+		if not path.is_empty():
+			found.carried.append(path)
 	_next_arcs.clear()
+	_carry.clear()
 	for side: Dictionary in found.sides:
 		_next_arcs.append(side.path.slice(side["catch"]))
+		if side.on_time:
+			_carry.append(side.arrived)
 	route_log.append(Vector3i(found.release, found.press, found.sides.size()))
 	return found
 
@@ -468,30 +497,61 @@ func _flight_from(pos: Vector2, vel: Vector2) -> PackedVector2Array:
 	return path
 
 
-## 早放、晚放、早按、晚按 window 格，各自走得通的路線。已經湊不到 need 條就不往下算
+## 窗口裡的八條旁邊路線：放手早 window 格／準時／晚 window 格，各配上按下早一點／照習慣／晚一點。
+## 「照習慣」是離接點剩 aim 就按（跟正解同一個習慣），早按晚按是從那一格往前往後移。
+## 走不通的不收；已經湊不到 need 條就不往下算。
 func _side_routes(track: Array[Dictionary], swing_path: PackedVector2Array, release: int, target: Vector2, aim: float, press: int, window: int, need: int) -> Array[Dictionary]:
 	var sides: Array[Dictionary] = []
 	var slack := roundi(window * PRESS_WINDOW)
-	var offs := [-window, window, -slack, slack]
-	for i in 4:
-		if sides.size() + 4 - i < need:
-			break
-		var at: int = release
-		var press_at := -1
-		if i < 2:
-			at += offs[i]
-			if at < 0 or at >= track.size():
+	var missing := 0
+	for dr: int in [-window, window, 0]:
+		var at: int = release + dr
+		var base := press
+		if dr != 0:
+			var found := {}
+			if at >= 0 and at < track.size():
+				found = _try_route(track[at], swing_path, at + 1, target, aim, -1)
+			if found.is_empty() or not _is_route_free(found.path, SIDE_REACH):
+				# 這一刻放手連照習慣按都過不去，早按晚按也不用試了
+				missing += 3
+				if SIDE_COUNT - missing < need:
+					return sides
 				continue
-		else:
-			press_at = maxi(press + offs[i], 0)
-		var found := _try_route(track[at], swing_path, at + 1, target, aim, press_at)
-		if not found.is_empty() and _is_route_free(found.path, SIDE_REACH):
+			found.on_time = false
+			sides.append(found)
+			base = found.press
+		for dp: int in [-slack, slack]:
+			var found := _try_route(track[at], swing_path, at + 1, target, aim, maxi(base + dp, 0))
+			if found.is_empty() or not _is_route_free(found.path, SIDE_REACH):
+				missing += 1
+				if SIDE_COUNT - missing < need:
+					return sides
+				continue
+			found.on_time = dr == 0
 			sides.append(found)
 	return sides
 
 
-## 盪了 release 格後在 from 放手，走一次看看。press_at < 0 就照舌頭長度決定什麼時候按
-func _try_route(from: Dictionary, swing_path: PackedVector2Array, release: int, target: Vector2, aim: float, press_at: int) -> Dictionary:
+## 上一段按得偏早或偏晚的人（state 是他剛黏住 _last 的樣子），這一段在同一個角度放手、同一個習慣按下會飛過哪裡。
+## 過不去就回傳空的：那種人這一段本來就要自己調整，不替他留路。
+func _carry_route(state: SwingPhysics, found: Dictionary) -> PackedVector2Array:
+	var swing := _ref_copy(state)
+	var track: Array[Dictionary] = []
+	var path := PackedVector2Array([swing.get_position()])
+	for trip in int(found["pass"]) + 1:
+		_swing_until_pass_ends(swing, trip, track, path)
+	for i in track.size():
+		if track[i]["pass"] == found["pass"] and track[i].theta >= deg_to_rad(found.angle):
+			var got := _try_route(track[i], path, i + 1, found.target, found.aim, -1, state.length)
+			if got.is_empty() or not _is_route_free(got.path, SIDE_REACH):
+				break
+			return got.path
+	return PackedVector2Array()
+
+
+## 盪了 release 格後在 from 放手，走一次看看。press_at < 0 就照舌頭長度決定什麼時候按。
+## tongue_left：放手時舌頭多長（要收完才能再吐），不給就用參考青蛙的
+func _try_route(from: Dictionary, swing_path: PackedVector2Array, release: int, target: Vector2, aim: float, press_at: int, tongue_left := -1.0) -> Dictionary:
 	# 超過前進速度上限時放手，速度會被截掉一段，手感不對，不當正解
 	if from.vel.x > tuning.max_forward_speed:
 		return {}
@@ -499,11 +559,11 @@ func _try_route(from: Dictionary, swing_path: PackedVector2Array, release: int, 
 	_ref_vel = from.vel
 	var path := swing_path.slice(0, release + 1)
 	var arrived := SwingPhysics.new()
-	var press := _ref_catch(target, _ref_swing.length, aim, press_at, path, arrived)
+	var press := _ref_catch(target, _ref_swing.length if tongue_left < 0.0 else tongue_left, aim, press_at, path, arrived)
 	var caught := path.size() - 1
 	if press < 0 or not _ref_swings_on(arrived, path):
 		return {}
-	return {"path": path, "release": release, "catch": caught, "press": press, "arrived": arrived}
+	return {"path": path, "release": release, "catch": caught, "press": press, "arrived": arrived, "target": target, "aim": aim}
 
 
 ## 參考青蛙放手後飛過去，離 target 剩 rope 或開始往下掉就按下（press_at 有給就照那一格按）。
@@ -563,17 +623,51 @@ func _ref_shoot(target: Vector2, arrived: SwingPhysics, path: PackedVector2Array
 func _ref_swings_on(arrived: SwingPhysics, path: PackedVector2Array) -> bool:
 	var swing := _ref_copy(arrived)
 	var usable := false
+	# 這個迴圈一段要跑幾千格，舌頭繃緊時的算式直接寫在這裡（跟 SwingPhysics.step 一模一樣，一個字都不能差），
+	# 不然每一格多兩次函式呼叫，生成一段會慢到畫面頓一下。鬆掉的時候才交回 SwingPhysics 算。
+	var gravity: float = tuning.gravity
+	var damping: float = tuning.swing_damping
+	var pump: float = tuning.swing_pump_accel
+	var top_speed: float = tuning.max_forward_speed
+	var floor_y := _ref_floor()
+	var late := deg_to_rad(REF_SWING_LATE)
+	var high := deg_to_rad(REF_SWING_MIN)
+	var anchor := swing.anchor
+	var length := swing.length
+	var theta := swing.theta
+	var omega := swing.omega
+	var taut := swing.taut
 	for i in 480:
-		swing.step(REF_DT, tuning.gravity, tuning.swing_damping, tuning.swing_pump_accel, tuning.max_forward_speed)
-		var at := swing.get_position()
-		if at.y > _ref_floor():
+		var at: Vector2
+		if taut:
+			var alpha := -(gravity / length) * sin(theta) - damping * omega
+			if pump > 0.0 and omega >= 0.0 and cos(theta) > 0.0 and absf(omega) * length < top_speed:
+				alpha += pump / length
+			omega += alpha * REF_DT
+			theta += omega * REF_DT
+			at = anchor + Vector2(sin(theta), cos(theta)) * length
+			if length * omega * omega + gravity * cos(theta) < 0.0:
+				swing.theta = theta
+				swing.omega = omega
+				swing._pos = at
+				swing._vel = swing.tangent() * (omega * length)
+				swing.taut = false
+				taut = false
+		else:
+			swing.step(REF_DT, gravity, damping, pump, top_speed)
+			at = swing.get_position()
+			if swing.taut:
+				taut = true
+				theta = swing.theta
+				omega = swing.omega
+		if at.y > floor_y:
 			return false
 		path.append(at)
-		if not swing.taut or swing.omega <= 0.0:
+		if not taut or omega <= 0.0:
 			usable = false
-		elif swing.theta <= deg_to_rad(REF_SWING_LATE):
+		elif theta <= late:
 			usable = true
-		elif usable and swing.theta >= deg_to_rad(REF_SWING_MIN):
+		elif usable and theta >= high:
 			return true
 	return false
 
@@ -588,6 +682,7 @@ func _ref_copy(from: SwingPhysics) -> SwingPhysics:
 ## 參考青蛙接不下去時的保底：當作牠好好地掛在這個接點後面
 func _restart_ref(at: Vector2) -> void:
 	_ref_swing.attach(at, at + Vector2(-150.0, 150.0), Vector2(450.0, 300.0), tuning.attach_speed_keep)
+	_carry.clear()
 	route_log.append(Vector3i(-1, -1, 0))
 
 

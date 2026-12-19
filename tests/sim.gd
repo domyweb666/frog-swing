@@ -34,6 +34,9 @@ const TIERS := [
 	# 永遠在同一個角度放手、舌頭剩同樣長度就按。不看障礙物，但知道接點多遠，所以其實比全盲強
 	# 45 度、剩 270 按跟 bot_test 的 _bot_hold 一樣。剩 230 按的變體更會活，數字在 docs/存活表-難度表第1版.md
 	{"name": "閉眼固定角度放手", "angle": 45.0, "rope": 270.0},
+	# 同一套固定動作，但手會抖：每次放手的角度差個幾度、按下時離接點的距離差個幾十像素（常態分布的標準差）。
+	# 8 度和 40 像素大約等於新手那檔的 65 毫秒。閉著眼睛的真人比較像這一檔
+	{"name": "閉眼固定角度手抖", "angle": 45.0, "rope": 270.0, "shake_deg": 8.0, "shake_px": 40.0},
 	# 照生成器自己留的參考路線按放，證明每一段都過得去（預設不跑，要用 tiers= 點名）
 	{"name": "參考路線", "follow": true},
 ]
@@ -170,6 +173,8 @@ func _play(tier: Dictionary, run_seed: int, past: Array = [], resume_at := -1, s
 	var rethink := 0
 	var stuck := 0
 	var was_swinging := false
+	var shake_angle := 0.0
+	var shake_rope := 0.0
 	_press()
 	while main.phase == Main.Phase.PLAYING and tick < CAP_SECONDS * TPS:
 		var swinging: bool = frog.state == Frog.PlayerState.SWINGING
@@ -188,6 +193,8 @@ func _play(tier: Dictionary, run_seed: int, past: Array = [], resume_at := -1, s
 			rethink = 0
 			release_at = -1
 			press_at = -1
+			shake_angle = _rng.randfn(0.0, 1.0) * tier.get("shake_deg", 0.0)
+			shake_rope = _rng.randfn(0.0, 1.0) * tier.get("shake_px", 0.0)
 			if stop_at >= 0 and frog.last_index >= stop_at:
 				break
 		var lift := false
@@ -202,10 +209,10 @@ func _play(tier: Dictionary, run_seed: int, past: Array = [], resume_at := -1, s
 				lift = beat == int(tier.hold * TPS / 1000.0)
 				press = beat == 0 and tick > 0
 			elif tier.has("angle"):
-				lift = swinging and frog.swing.taut and frog.swing.omega > 0.0 and frog.swing.theta >= deg_to_rad(tier.angle)
+				lift = swinging and frog.swing.taut and frog.swing.omega > 0.0 and frog.swing.theta >= deg_to_rad(tier.angle + shake_angle)
 				if frog.state == Frog.PlayerState.FLYING and not frog.auto_grab_pending:
 					var next: Node2D = frog.next_target()
-					press = frog.can_reach(next) and (next.global_position.distance_to(frog.global_position) <= tier.rope or frog.velocity.y > 150.0)
+					press = frog.can_reach(next) and (next.global_position.distance_to(frog.global_position) <= tier.rope + shake_rope or frog.velocity.y > 150.0)
 			elif swinging:
 				if release_at < 0 or since == rethink:
 					var plan := _plan_release(_guess(tier))
