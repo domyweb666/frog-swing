@@ -7,6 +7,11 @@ extends Resource
 ## 開：點一下就放開舌頭，並自動朝最近的下一個接點再吐舌黏住。
 ## 關：規格書原本的兩段式（飛行中點一下吐舌、擺盪中點一下放開）。
 @export var auto_regrab := true
+## 開（兩段式）：掛著時點一下只放開舌頭，飛的時候再點一下才黏下一個。
+## 關（一段式）：掛著時點一下會放開並自己去黏下一個；舌頭在 auto_release_angle 就自己放開。
+@export var two_tap := true
+## 兩段式時，一直不點的話舌頭盪到幾度才自己放開（保險用，放晚一點）
+@export_range(5.0, 85.0) var auto_release_angle_two_tap := 70.0
 ## 開：黏住後往前盪到 auto_release_angle 度，舌頭自己放開，要再點才會黏下一個
 @export var auto_release := true
 ## 往前盪過最低點幾度時舌頭自己放開（45 度飛得最遠）
@@ -120,6 +125,14 @@ extends Resource
 ## 舌頭長度剛好時的長度，以及放開時的速度（用來估青蛙會飛過哪裡）
 @export var ref_rope_length := 220.0
 @export var ref_release_speed := 750.0
+## 放開得剛好的角度（兩段式用；一段式固定用 auto_release_angle）
+@export var ref_ideal_angle := 45.0
+## 兩段式：太晚放開的角度（剛開始、最難時），會衝得很高
+@export var ref_late_angle_easy := 70.0
+@export var ref_late_angle_hard := 62.0
+## 兩段式：太早放開的角度（剛開始、最難時），會飛得又平又低
+@export var ref_early_angle_easy := 18.0
+@export var ref_early_angle_hard := 27.0
 ## 舌頭太短（太晚點）時的長度：剛開始、最難時。這樣會飛得比較高，上方鋸齒放在這條路線的最高點
 @export var ref_short_rope_easy := 110.0
 @export var ref_short_rope_hard := 140.0

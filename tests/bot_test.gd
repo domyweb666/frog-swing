@@ -15,6 +15,8 @@ const RUN_LIMIT_SECONDS := 90.0
 const EXPECTED_CHECKS := 44
 ## 機器人覺得舌頭多長以內可以點
 const BOT_ROPE := 270.0
+## 兩段式時機器人放開的角度（弧度）
+const BOT_RELEASE_THETA := 0.78
 
 var _passed := 0
 var _fails: Array[String] = []
@@ -166,6 +168,9 @@ func _bot_decide(frog: Node2D) -> bool:
 				return false
 			var dist: float = nt.global_position.distance_to(frog.global_position)
 			return dist <= BOT_ROPE or frog.velocity.y > 150.0
+		if frog.state == Frog.PlayerState.SWINGING and t.two_tap:
+			# 兩段式：往前盪到大約 45 度自己放開
+			return frog.swing.taut and frog.swing.omega > 0.0 and frog.swing.theta >= BOT_RELEASE_THETA
 		if frog.state == Frog.PlayerState.SWINGING and not t.auto_release:
 			return frog.swing.taut and frog.velocity.x > 0.0 and frog.can_reach(frog.next_target()) and frog.swing.theta >= 0.5
 		return false
@@ -257,7 +262,9 @@ func _test_bot_runs() -> void:
 		_check(_grab_skips == 0, "一次只黏下一個接點，不該跳過")
 	else:
 		_passed += 1
-	if t.auto_regrab and t.auto_release:
+	if t.auto_regrab and t.two_tap:
+		_check(auto_releases * 10 <= _rel_count, "兩段式：放開應該幾乎都是玩家點的，不是舌頭自己放")
+	elif t.auto_regrab and t.auto_release:
 		_check(auto_releases * 10 >= _rel_count * 8, "黏住後舌頭應該自己放開（至少八成）")
 	else:
 		_passed += 1

@@ -1,8 +1,11 @@
 extends Node2D
 ## 青蛙：狀態機＋自己算的物理（不靠引擎的剛體，手感才調得準）。
 ## 操作由 tuning 決定，預設（auto_regrab 開、auto_release 開）：
-## - 點一下 → 朝「下一個」接點吐舌黏住（正掛著就先放開）。還搆不到就先記著，一進範圍就吐。
-## - 黏住後往前盪到一半，舌頭自己放開，青蛙飛出去，要再點一下才會黏下一個。
+## 兩段式（two_tap 開，預設）：
+## - 掛著時點一下 → 只放開舌頭。一直不點，盪到 auto_release_angle_two_tap 度也會自己放開。
+## - 飛的時候點一下 → 朝「下一個」接點吐舌黏住。還搆不到就先記著，一進範圍就吐。
+## 一段式（two_tap 關）：
+## - 掛著時點一下 → 放開並自己去黏下一個；舌頭盪到 auto_release_angle 度就自己放開。
 ## auto_regrab 關掉就是規格書的兩段式：飛行中點一下吐舌，擺盪中點一下收舌。
 
 signal grabbed(anchor: Node2D)
@@ -94,7 +97,8 @@ func tap() -> bool:
 			return true
 		PlayerState.SWINGING:
 			_release()
-			if tuning.auto_regrab:
+			# 一段式：放開後自己去黏下一個。兩段式：只放開，要再點才黏
+			if tuning.auto_regrab and not tuning.two_tap:
 				auto_grab_pending = true
 				_wait_apex = false
 			return true
@@ -197,13 +201,18 @@ func _physics_process(dt: float) -> void:
 	queue_redraw()
 
 
+## 舌頭自己放開的角度
+func release_angle_deg() -> float:
+	return tuning.auto_release_angle_two_tap if tuning.two_tap else tuning.auto_release_angle
+
+
 ## 黏住之後：往前盪到指定角度，或黏太久，舌頭就自己放開
 func _step_hold(dt: float) -> void:
 	_hold_time += dt
 	if not tuning.auto_release:
 		tongue.strain = 0.0
 		return
-	var limit := deg_to_rad(tuning.auto_release_angle)
+	var limit := deg_to_rad(release_angle_deg())
 	var by_time: float = _hold_time / tuning.tongue_hold_time
 	var by_angle := 0.0
 	if swing.taut and swing.omega > 0.0:

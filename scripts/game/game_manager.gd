@@ -44,6 +44,11 @@ func _ready() -> void:
 
 
 func restart() -> void:
+	# 試玩比較用：鍵盤 1、2 可以切換操作方式（手機上沒有這個）
+	if tuning.two_tap:
+		hud.hint_text = "點一下起跳\n掛著時點一下放開，飛的時候點一下黏下一個\n［兩段式］按 2 換成一段式"
+	else:
+		hud.hint_text = "點一下起跳\n舌頭盪到一半會自己放開，再點一下黏下一個\n［一段式］按 1 換成兩段式"
 	phase = Phase.READY
 	distance = 0.0
 	elapsed = 0.0
@@ -60,6 +65,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		pressed = event.pressed
 	elif event is InputEventKey:
 		pressed = event.pressed and not event.echo and event.keycode in [KEY_SPACE, KEY_ENTER]
+		if event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2]:
+			# 只改這次執行，不會存回 tuning.tres
+			tuning.two_tap = (event.keycode == KEY_1)
+			restart()
+			return
 	if pressed:
 		handle_tap()
 

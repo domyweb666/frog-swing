@@ -28,7 +28,7 @@ func _ready() -> void:
 
 	_hint = _label(root, 34, Color.WHITE)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_hint.offset_top = -230
+	_hint.offset_top = -290
 	_hint.offset_bottom = -110
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -60,11 +60,15 @@ func _label(parent: Node, size: int, color: Color) -> Label:
 	return l
 
 
+## 開始畫面的操作提示，由 Main 依操作模式設定
+var hint_text := "點一下起跳"
+
+
 func show_ready(show_title: bool) -> void:
 	_panel.visible = false
 	_title.visible = show_title
 	_hint.visible = true
-	_hint.text = "點一下起跳\n舌頭盪到一半會自己放開，再點一下黏下一個"
+	_hint.text = hint_text
 	update_score(0.0, GameState.best_distance, 0.0)
 
 

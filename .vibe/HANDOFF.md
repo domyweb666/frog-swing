@@ -14,6 +14,7 @@
   - 舌頭盪到一半要自己收回 → tuning.auto_release（預設開）、auto_release_angle 45 度、tongue_hold_time 1.6 秒；frog._step_hold。放開後不會自動再黏，要玩家點。
   - 障礙物照新路線重排 → 飛多高只看舌頭長度：短舌頭路線最高點放上方鋸齒、長舌頭路線放下方鋸齒、地刺在下一個接點正下方（level_generator._spawn_obstacles）。參考值用機器人實測校正（舌頭 220、速度 750）。
   - 等多米試玩這一版。
+- 2026-12-20 多米問要不要拆成按兩次，同意做折衷版比較：tuning.two_tap（預設開）＝掛著點一下只放開、飛行中點一下黏下一個、不點的話 70 度自己放（auto_release_angle_two_tap）。關掉就是上一版一段式。遊戲中鍵盤 1／2 可切換（game_manager，只改當次執行）。障礙物在兩段式多了「太晚／太早放開」兩條參考路線。舌頭伸出收回速度已加倍到 5200。等多米比較後選一種，選定後可以拿掉另一種與 1／2 鍵。
 
 ## 怎麼跑
 - Godot：E:\老虎機釣魚\tools\godot\Godot_v4.7.2-stable_win64(_console).exe
