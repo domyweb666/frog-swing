@@ -43,3 +43,4 @@
 - 多米回報「按 1／2 沒反應」：原本用 keycode 判斷，開著中文輸入法收不到。改用 physical_keycode（另收數字鍵盤、F1／F2、Tab），並在準備畫面右上角加可點的切換鈕（hud.gd 的 _input 收，Main 的 _unhandled_input 收不準，因為會被鏡頭位移影響座標）。
 - 無頭模式下 Input.parse_input_event 的座標會被視窗縮放，要測點擊位置得開真視窗（tests/Shots.tscn 有測）。
 - context 已到 320K 以上，下一個大任務請開新會話從這份交接檔接續。
+- 2026-12-20 多米要「按住不放，放掉就吐掉，再按住」：加 tuning.hold_mode（預設開，優先於 two_tap）。frog.press()／lift()，game_manager.handle_tap／handle_lift；按住式不會自動放開。現在共三種操作，右上角鈕或鍵盤 1／2／3／Tab 切換（set_mode）。障礙物在按住式與兩段式共用「玩家決定放開時機」的擺法。自動試玩 48 項，三種都過。等多米選定一種後把其他的拿掉。

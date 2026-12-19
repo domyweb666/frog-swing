@@ -12,7 +12,7 @@ const Obstacle := preload("res://scripts/world/obstacle.gd")
 
 const SEEDS := [11, 22, 33, 44, 55, 66, 77, 88, 99, 110]
 const RUN_LIMIT_SECONDS := 90.0
-const EXPECTED_CHECKS := 47
+const EXPECTED_CHECKS := 48
 ## 機器人覺得舌頭多長以內可以點
 const BOT_ROPE := 270.0
 ## 兩段式時機器人放開的角度（弧度）
@@ -167,6 +167,19 @@ func _on_grabbed(anchor: Node2D) -> void:
 	_ropes.append(main.frog.swing.length)
 
 
+## 按住式的機器人：飛行中條件到了就按住，往前盪到大約 45 度放手
+func _bot_hold(frog: Node2D) -> void:
+	if frog.state == Frog.PlayerState.SWINGING:
+		if frog.swing.taut and frog.swing.omega > 0.0 and frog.swing.theta >= BOT_RELEASE_THETA:
+			frog.lift()
+	elif frog.state == Frog.PlayerState.FLYING and not frog.auto_grab_pending:
+		var nt: Node2D = frog.next_target()
+		if frog.can_reach(nt):
+			var dist: float = nt.global_position.distance_to(frog.global_position)
+			if dist <= BOT_ROPE or frog.velocity.y > 150.0:
+				frog.press()
+
+
 func _bot_decide(frog: Node2D) -> bool:
 	if t.auto_regrab:
 		if frog.state == Frog.PlayerState.FLYING:
@@ -229,6 +242,8 @@ func _test_bot_runs() -> void:
 				var before: int = frog.state
 				if frog.tap() or frog.state != before:
 					ignored_ok = false
+			elif t.hold_mode:
+				_bot_hold(frog)
 			elif _bot_decide(frog):
 				frog.tap()
 			max_nodes = maxi(max_nodes, main.anchors.get_child_count() + main.level.get_child_count())
@@ -272,7 +287,7 @@ func _test_bot_runs() -> void:
 		_check(_grab_skips == 0, "一次只黏下一個接點，不該跳過")
 	else:
 		_passed += 1
-	if t.auto_regrab and t.two_tap:
+	if t.auto_regrab and (t.two_tap or t.hold_mode):
 		_check(auto_releases * 10 <= _rel_count, "兩段式：放開應該幾乎都是玩家點的，不是舌頭自己放")
 	elif t.auto_regrab and t.auto_release:
 		_check(auto_releases * 10 >= _rel_count * 8, "黏住後舌頭應該自己放開（至少八成）")
@@ -291,13 +306,17 @@ func _test_restart() -> void:
 	main.handle_tap()
 	_check(main.phase == Main.Phase.PLAYING and frog.state == Frog.PlayerState.FLYING, "點一下應該起跳")
 	_check(frog.velocity.x > 0.0 and frog.velocity.y < 0.0, "起跳應該往前往上")
+	if t.hold_mode:
+		main.handle_lift()
 	# 完全不點，讓牠掉下去
 	var guard := 0
 	while main.phase == Main.Phase.PLAYING and guard < 120 * 20:
 		guard += 1
 		await _tick()
 	_check(main.phase == Main.Phase.GAME_OVER, "掉到地面危險區應該死亡")
-	if t.auto_regrab and t.auto_release:
+	if t.hold_mode:
+		_check(frog.grab_count == 0, "按住式：起跳後就放手、不再按，應該什麼都沒黏到就掉下去")
+	elif t.auto_regrab and t.auto_release:
 		_check(frog.grab_count == 1 and frog.auto_release_count == 1, "不再點的話：只黏第一個、舌頭自己放開、然後掉下去")
 	else:
 		_passed += 1
@@ -315,22 +334,33 @@ func _test_restart() -> void:
 	_check(main.phase == Main.Phase.READY, "過了一下再點應該重新開始")
 	_check(main.distance == 0.0 and frog.grab_count == 0, "重新開始後距離與次數歸零")
 	_check(frog.position.distance_to(main._start) < 0.01, "重新開始後青蛙回到起點")
-	# 切換操作方式：實體按鍵 2、1（模擬中文輸入法下 keycode 是空的），以及點右上角的鈕
-	var was: bool = t.two_tap
-	t.two_tap = true
-	main.restart()
+	# 切換操作方式：實體按鍵（模擬中文輸入法下 keycode 是空的），以及點右上角的鈕
+	var was: int = main.current_mode()
 	await _press_key(KEY_2)
-	_check(not t.two_tap and main.phase == Main.Phase.READY, "按 2 應該換成一段式並回到準備畫面")
+	_check(main.current_mode() == 1 and main.phase == Main.Phase.READY, "按 2 應該換成兩段式並回到準備畫面")
 	await _press_key(KEY_1)
-	_check(t.two_tap, "按 1 應該換成兩段式")
+	_check(main.current_mode() == 0, "按 1 應該換成按住式")
 	await get_tree().process_frame
 	var touch := InputEventScreenTouch.new()
 	touch.pressed = true
 	touch.position = main.hud.mode_rect().get_center()
 	main.hud._input(touch)
-	_check(not t.two_tap and main.phase == Main.Phase.READY, "點右上角的鈕應該切換操作，而且不會起跳")
-	t.two_tap = was
-	main.restart()
+	_check(main.current_mode() == 1 and main.phase == Main.Phase.READY, "點右上角的鈕應該換下一種操作，而且不會起跳")
+	# 按住式：按住黏著、放手放開、還沒黏到就放手會取消
+	main.set_mode(0)
+	main._last_tap_frame = -1
+	main.handle_tap()
+	var guard2 := 0
+	while frog.state != Frog.PlayerState.SWINGING and guard2 < 120 * 5:
+		guard2 += 1
+		await _tick()
+	var held_ok: bool = frog.state == Frog.PlayerState.SWINGING
+	for i in 120 * 3:
+		await _tick()
+	held_ok = held_ok and frog.state == Frog.PlayerState.SWINGING and main.phase == Main.Phase.PLAYING
+	main.handle_lift()
+	_check(held_ok and frog.state == Frog.PlayerState.RETRACTING, "按住式：按著就一直黏著，放手才放開")
+	main.set_mode(was)
 
 
 # ---- 飛很遠：物件數不會一直長、每個接點都搆得到 ----

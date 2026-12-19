@@ -1,7 +1,10 @@
 extends Node2D
 ## 青蛙：狀態機＋自己算的物理（不靠引擎的剛體，手感才調得準）。
 ## 操作由 tuning 決定，預設（auto_regrab 開、auto_release 開）：
-## 兩段式（two_tap 開，預設）：
+## 按住式（hold_mode 開，預設）：press() 按下、lift() 放手。
+## - 按住 → 朝「下一個」接點吐舌黏住，按著就一直黏著盪。還搆不到就等進範圍再吐。
+## - 放手 → 舌頭放開，青蛙帶著當下的速度飛出去。還沒黏到就放手，這次取消。
+## 兩段式（hold_mode 關、two_tap 開）：
 ## - 掛著時點一下 → 只放開舌頭。一直不點，盪到 auto_release_angle_two_tap 度也會自己放開。
 ## - 飛的時候點一下 → 朝「下一個」接點吐舌黏住。還搆不到就先記著，一進範圍就吐。
 ## 一段式（two_tap 關）：
@@ -35,6 +38,8 @@ var grab_count := 0
 ## 正在等「有接點進到範圍就自動吐舌」
 var auto_grab_pending := false
 
+## 按住式：手指現在是不是按著
+var holding := false
 ## 最後黏過的接點編號；下一個目標一定是編號比它大的
 var last_index := -1
 ## 舌頭自己放開了幾次
@@ -59,6 +64,7 @@ func reset(pos: Vector2) -> void:
 	current_anchor = null
 	grab_count = 0
 	auto_grab_pending = false
+	holding = false
 	last_index = -1
 	auto_release_count = 0
 	_hold_time = 0.0
@@ -80,6 +86,33 @@ func launch() -> void:
 	if tuning.auto_regrab:
 		auto_grab_pending = true
 		_wait_apex = true
+	holding = true
+
+
+## 按住式：手指按下。回傳有沒有被接受。
+func press() -> bool:
+	if state == PlayerState.DEAD or state == PlayerState.READY:
+		return false
+	holding = true
+	if state == PlayerState.FLYING or state == PlayerState.RETRACTING:
+		# 收舌中按下也算，舌頭一收完就吐
+		auto_grab_pending = true
+		_wait_apex = false
+		return true
+	return false
+
+
+## 按住式：手指放開。掛著就放開舌頭；舌頭還在伸就收回來；還在等就取消。
+func lift() -> void:
+	holding = false
+	auto_grab_pending = false
+	match state:
+		PlayerState.SWINGING:
+			_release()
+		PlayerState.SHOOTING_TONGUE:
+			tongue.start_retract(global_position)
+			current_anchor = null
+			state = PlayerState.RETRACTING
 
 
 ## 玩家點了一下。回傳這一下有沒有被接受。
@@ -209,7 +242,7 @@ func release_angle_deg() -> float:
 ## 黏住之後：往前盪到指定角度，或黏太久，舌頭就自己放開
 func _step_hold(dt: float) -> void:
 	_hold_time += dt
-	if not tuning.auto_release:
+	if tuning.hold_mode or not tuning.auto_release:
 		tongue.strain = 0.0
 		return
 	var limit := deg_to_rad(release_angle_deg())
@@ -252,7 +285,7 @@ func _step_shooting(dt: float) -> void:
 			current_anchor = null
 			state = PlayerState.RETRACTING
 			# 自動模式下沒黏到就繼續找
-			auto_grab_pending = tuning.auto_regrab
+			auto_grab_pending = holding if tuning.hold_mode else tuning.auto_regrab
 			missed.emit()
 
 

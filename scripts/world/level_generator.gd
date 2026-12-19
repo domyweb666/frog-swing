@@ -99,7 +99,7 @@ func _spawn_obstacles(a: Vector2, b: Vector2, d: float) -> void:
 
 	if _rng.randf() < lerpf(tuning.saw_top_chance_easy, tuning.saw_top_chance_hard, d):
 		var p: Vector2
-		if tuning.two_tap and _rng.randf() < 0.5:
+		if _player_releases() and _rng.randf() < 0.5:
 			var late := lerpf(tuning.ref_late_angle_easy, tuning.ref_late_angle_hard, d)
 			p = _flight_point(a, ref_rope, late, _apex_time(late))
 		else:
@@ -114,7 +114,7 @@ func _spawn_obstacles(a: Vector2, b: Vector2, d: float) -> void:
 
 	if _rng.randf() < lerpf(tuning.saw_low_chance_easy, tuning.saw_low_chance_hard, d):
 		var p: Vector2
-		if tuning.two_tap and _rng.randf() < 0.5:
+		if _player_releases() and _rng.randf() < 0.5:
 			var early := lerpf(tuning.ref_early_angle_easy, tuning.ref_early_angle_hard, d)
 			p = _flight_point(a, ref_rope, early, 0.42)
 		else:
@@ -134,9 +134,14 @@ func _spawn_obstacles(a: Vector2, b: Vector2, d: float) -> void:
 			_place(Obstacle.Kind.SPIKE, Vector2(b.x + _rng.randf_range(-30.0, 30.0), tuning.ground_y), h)
 
 
+## 放開的時機是不是玩家自己決定（按住式、兩段式）
+func _player_releases() -> bool:
+	return tuning.hold_mode or tuning.two_tap
+
+
 ## 放開得剛好的角度：兩段式是玩家自己放（用參考值），一段式是舌頭固定角度自己放
 func _ideal_angle() -> float:
-	return tuning.ref_ideal_angle if tuning.two_tap else tuning.auto_release_angle
+	return tuning.ref_ideal_angle if _player_releases() else tuning.auto_release_angle
 
 
 ## 在 angle_deg 放開後，飛到最高點要幾秒

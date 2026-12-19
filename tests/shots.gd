@@ -14,26 +14,43 @@ func _ready() -> void:
 	await _wait(0.4)
 	await _shot("1-ready")
 	# 用真的輸入管線點右上角的切換鈕：應該切換、而且不會起跳
-	var before: bool = t.two_tap
+	var before: int = main.current_mode()
 	var touch := InputEventScreenTouch.new()
 	touch.pressed = true
 	touch.position = main.hud.mode_rect().get_center()
 	Input.parse_input_event(touch)
 	await _wait(0.3)
-	print("TOGGLE_CLICK changed=", t.two_tap != before, " still_ready=", main.phase == Main.Phase.READY)
-	await _shot("0-toggled")
+	print("TOGGLE_CLICK changed=", main.current_mode() != before, " still_ready=", main.phase == Main.Phase.READY)
 	var key := InputEventKey.new()
-	key.physical_keycode = KEY_1 if before else KEY_2
+	key.physical_keycode = KEY_1
 	key.pressed = true
 	Input.parse_input_event(key)
 	await _wait(0.3)
-	print("TOGGLE_KEY back=", t.two_tap == before, " still_ready=", main.phase == Main.Phase.READY)
+	print("TOGGLE_KEY hold_mode=", main.current_mode() == 0, " still_ready=", main.phase == Main.Phase.READY)
+	# 真的輸入管線：按住空白鍵起跳並黏住，放開就放手
+	var sp := InputEventKey.new()
+	sp.physical_keycode = KEY_SPACE
+	sp.pressed = true
+	Input.parse_input_event(sp)
+	await _wait(1.2)
+	print("HOLD swinging=", frog.state == Frog.PlayerState.SWINGING)
+	await _shot("0-hold")
+	var up := InputEventKey.new()
+	up.physical_keycode = KEY_SPACE
+	up.pressed = false
+	Input.parse_input_event(up)
+	await _wait(0.05)
+	print("LIFT released=", frog.state != Frog.PlayerState.SWINGING)
+	main.restart()
+	await _wait(0.2)
 	main.handle_tap()
 	var swing_shot := false
 	var fly_shot := false
 	var far_shot := false
 	while main.phase == Main.Phase.PLAYING and main.elapsed < 40.0:
-		if frog.state != Frog.PlayerState.SHOOTING_TONGUE and frog.state != Frog.PlayerState.RETRACTING and _bot_decide(frog):
+		if t.hold_mode:
+			_bot_hold(frog)
+		elif frog.state != Frog.PlayerState.SHOOTING_TONGUE and frog.state != Frog.PlayerState.RETRACTING and _bot_decide(frog):
 			frog.tap()
 		if not swing_shot and frog.state == Frog.PlayerState.SWINGING and frog.grab_count == 2 and absf(frog.swing.theta) < 0.3:
 			swing_shot = true

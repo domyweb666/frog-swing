@@ -39,18 +39,22 @@ func _ready() -> void:
 	backdrop.tuning = tuning
 	backdrop.camera = camera
 	backdrop.platform_pos = PLATFORM_TOP
-	hud.mode_toggle_requested.connect(func() -> void: set_two_tap(not tuning.two_tap))
+	hud.mode_toggle_requested.connect(func() -> void: set_mode((current_mode() + 1) % 3))
 	_start = PLATFORM_TOP - Vector2(0.0, tuning.frog_radius)
 	restart()
 
 
 func restart() -> void:
-	if tuning.two_tap:
-		hud.hint_text = "點一下起跳\n掛著時點一下放開，飛的時候點一下黏下一個"
-		hud.mode_text = "操作：兩段式\n點這裡換成一段式"
-	else:
-		hud.hint_text = "點一下起跳\n舌頭盪到一半會自己放開，再點一下黏下一個"
-		hud.mode_text = "操作：一段式\n點這裡換成兩段式"
+	match current_mode():
+		0:
+			hud.hint_text = "按住起跳\n按住就黏著，放手就吐掉，再按住黏下一個"
+			hud.mode_text = "操作：按住式\n點這裡換成兩段式"
+		1:
+			hud.hint_text = "點一下起跳\n掛著時點一下放開，飛的時候點一下黏下一個"
+			hud.mode_text = "操作：兩段式\n點這裡換成一段式"
+		2:
+			hud.hint_text = "點一下起跳\n舌頭盪到一半會自己放開，再點一下黏下一個"
+			hud.mode_text = "操作：一段式\n點這裡換成按住式"
 	phase = Phase.READY
 	distance = 0.0
 	elapsed = 0.0
@@ -62,32 +66,50 @@ func restart() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var pressed := false
 	if event is InputEventScreenTouch:
-		pressed = event.pressed
-	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.pressed:
+			handle_tap()
+		else:
+			handle_lift()
+	elif event is InputEventKey and not event.echo:
 		# 用實體按鍵位置判斷，開著中文輸入法也收得到
 		var key: int = event.physical_keycode
 		if key == KEY_NONE:
 			key = event.keycode
-		if key in [KEY_1, KEY_KP_1, KEY_F1]:
-			set_two_tap(true)
-			return
-		if key in [KEY_2, KEY_KP_2, KEY_F2]:
-			set_two_tap(false)
-			return
-		if key == KEY_TAB:
-			set_two_tap(not tuning.two_tap)
-			return
-		pressed = key in [KEY_SPACE, KEY_ENTER]
-	if pressed:
-		handle_tap()
+		if key in [KEY_SPACE, KEY_ENTER]:
+			if event.pressed:
+				handle_tap()
+			else:
+				handle_lift()
+		elif event.pressed:
+			if key in [KEY_1, KEY_KP_1, KEY_F1]:
+				set_mode(0)
+			elif key in [KEY_2, KEY_KP_2, KEY_F2]:
+				set_mode(1)
+			elif key in [KEY_3, KEY_KP_3, KEY_F3]:
+				set_mode(2)
+			elif key == KEY_TAB:
+				set_mode((current_mode() + 1) % 3)
 
 
-## 試玩比較用：切換兩段式／一段式並重新開始。只改這次執行，不會存回 tuning.tres
-func set_two_tap(on: bool) -> void:
-	tuning.two_tap = on
+## 0 = 按住式，1 = 兩段式，2 = 一段式
+func current_mode() -> int:
+	if tuning.hold_mode:
+		return 0
+	return 1 if tuning.two_tap else 2
+
+
+## 試玩比較用：切換操作方式並重新開始。只改這次執行，不會存回 tuning.tres
+func set_mode(mode: int) -> void:
+	tuning.hold_mode = (mode == 0)
+	tuning.two_tap = (mode == 1)
 	restart()
+
+
+## 手指放開（只有按住式會用到）
+func handle_lift() -> void:
+	if phase == Phase.PLAYING and tuning.hold_mode:
+		frog.lift()
 
 
 ## 整個遊戲唯一的操作
@@ -104,7 +126,10 @@ func handle_tap() -> void:
 			frog.launch()
 			hud.show_playing()
 		Phase.PLAYING:
-			frog.tap()
+			if tuning.hold_mode:
+				frog.press()
+			else:
+				frog.tap()
 		Phase.GAME_OVER:
 			if _over_time >= RETRY_DELAY:
 				restart()
