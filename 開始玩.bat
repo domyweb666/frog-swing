@@ -1,3 +1,10 @@
 @echo off
 cd /d "%~dp0"
-start "" "E:\è€è™æ©Ÿé‡£é­š\tools\godot\Godot_v4.7.2-stable_win64.exe" --path .
+set "GODOT=E:\¦Ñªê¾÷³¨³½\tools\godot\Godot_v4.7.2-stable_win64.exe"
+set "GODOTC=E:\¦Ñªê¾÷³¨³½\tools\godot\Godot_v4.7.2-stable_win64_console.exe"
+if not exist "%GODOT%" (
+  echo §ä¤£¨ì Godot¡G%GODOT%
+  pause
+  exit /b 1
+)
+start "" "%GODOT%" --path "%~dp0."
