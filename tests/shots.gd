@@ -13,6 +13,21 @@ func _ready() -> void:
 	main.restart()
 	await _wait(0.4)
 	await _shot("1-ready")
+	# 用真的輸入管線點右上角的切換鈕：應該切換、而且不會起跳
+	var before: bool = t.two_tap
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	touch.position = main.hud.mode_rect().get_center()
+	Input.parse_input_event(touch)
+	await _wait(0.3)
+	print("TOGGLE_CLICK changed=", t.two_tap != before, " still_ready=", main.phase == Main.Phase.READY)
+	await _shot("0-toggled")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_1 if before else KEY_2
+	key.pressed = true
+	Input.parse_input_event(key)
+	await _wait(0.3)
+	print("TOGGLE_KEY back=", t.two_tap == before, " still_ready=", main.phase == Main.Phase.READY)
 	main.handle_tap()
 	var swing_shot := false
 	var fly_shot := false

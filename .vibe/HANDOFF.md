@@ -40,3 +40,6 @@
 2. 手感確認後 Phase 4：青蛙與森林美術、音效、特效、視差背景。
 3. iOS 匯出（要 Mac 或 CI，動工前先問）。
 - 這台雙擊 .bat 時 cmd 用 cp950 讀檔，.bat 裡有中文路徑就要存成 cp950（用 UTF-8 會找不到 Godot、視窗一閃就關）。.gitattributes 已設 *.bat -text。
+- 多米回報「按 1／2 沒反應」：原本用 keycode 判斷，開著中文輸入法收不到。改用 physical_keycode（另收數字鍵盤、F1／F2、Tab），並在準備畫面右上角加可點的切換鈕（hud.gd 的 _input 收，Main 的 _unhandled_input 收不準，因為會被鏡頭位移影響座標）。
+- 無頭模式下 Input.parse_input_event 的座標會被視窗縮放，要測點擊位置得開真視窗（tests/Shots.tscn 有測）。
+- context 已到 320K 以上，下一個大任務請開新會話從這份交接檔接續。

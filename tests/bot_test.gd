@@ -12,7 +12,7 @@ const Obstacle := preload("res://scripts/world/obstacle.gd")
 
 const SEEDS := [11, 22, 33, 44, 55, 66, 77, 88, 99, 110]
 const RUN_LIMIT_SECONDS := 90.0
-const EXPECTED_CHECKS := 44
+const EXPECTED_CHECKS := 47
 ## 機器人覺得舌頭多長以內可以點
 const BOT_ROPE := 270.0
 ## 兩段式時機器人放開的角度（弧度）
@@ -59,6 +59,16 @@ func _check(ok: bool, what: String) -> void:
 	else:
 		_fails.append(what)
 		print("  ✗ ", what)
+
+
+func _press_key(physical: int) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = physical
+	ev.keycode = KEY_NONE
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 
 func _tick() -> void:
@@ -305,6 +315,22 @@ func _test_restart() -> void:
 	_check(main.phase == Main.Phase.READY, "過了一下再點應該重新開始")
 	_check(main.distance == 0.0 and frog.grab_count == 0, "重新開始後距離與次數歸零")
 	_check(frog.position.distance_to(main._start) < 0.01, "重新開始後青蛙回到起點")
+	# 切換操作方式：實體按鍵 2、1（模擬中文輸入法下 keycode 是空的），以及點右上角的鈕
+	var was: bool = t.two_tap
+	t.two_tap = true
+	main.restart()
+	await _press_key(KEY_2)
+	_check(not t.two_tap and main.phase == Main.Phase.READY, "按 2 應該換成一段式並回到準備畫面")
+	await _press_key(KEY_1)
+	_check(t.two_tap, "按 1 應該換成兩段式")
+	await get_tree().process_frame
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	touch.position = main.hud.mode_rect().get_center()
+	main.hud._input(touch)
+	_check(not t.two_tap and main.phase == Main.Phase.READY, "點右上角的鈕應該切換操作，而且不會起跳")
+	t.two_tap = was
+	main.restart()
 
 
 # ---- 飛很遠：物件數不會一直長、每個接點都搆得到 ----

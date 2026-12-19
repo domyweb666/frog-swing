@@ -39,16 +39,18 @@ func _ready() -> void:
 	backdrop.tuning = tuning
 	backdrop.camera = camera
 	backdrop.platform_pos = PLATFORM_TOP
+	hud.mode_toggle_requested.connect(func() -> void: set_two_tap(not tuning.two_tap))
 	_start = PLATFORM_TOP - Vector2(0.0, tuning.frog_radius)
 	restart()
 
 
 func restart() -> void:
-	# 試玩比較用：鍵盤 1、2 可以切換操作方式（手機上沒有這個）
 	if tuning.two_tap:
-		hud.hint_text = "點一下起跳\n掛著時點一下放開，飛的時候點一下黏下一個\n［兩段式］按 2 換成一段式"
+		hud.hint_text = "點一下起跳\n掛著時點一下放開，飛的時候點一下黏下一個"
+		hud.mode_text = "操作：兩段式\n點這裡換成一段式"
 	else:
-		hud.hint_text = "點一下起跳\n舌頭盪到一半會自己放開，再點一下黏下一個\n［一段式］按 1 換成兩段式"
+		hud.hint_text = "點一下起跳\n舌頭盪到一半會自己放開，再點一下黏下一個"
+		hud.mode_text = "操作：一段式\n點這裡換成兩段式"
 	phase = Phase.READY
 	distance = 0.0
 	elapsed = 0.0
@@ -63,15 +65,29 @@ func _unhandled_input(event: InputEvent) -> void:
 	var pressed := false
 	if event is InputEventScreenTouch:
 		pressed = event.pressed
-	elif event is InputEventKey:
-		pressed = event.pressed and not event.echo and event.keycode in [KEY_SPACE, KEY_ENTER]
-		if event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2]:
-			# 只改這次執行，不會存回 tuning.tres
-			tuning.two_tap = (event.keycode == KEY_1)
-			restart()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		# 用實體按鍵位置判斷，開著中文輸入法也收得到
+		var key: int = event.physical_keycode
+		if key == KEY_NONE:
+			key = event.keycode
+		if key in [KEY_1, KEY_KP_1, KEY_F1]:
+			set_two_tap(true)
 			return
+		if key in [KEY_2, KEY_KP_2, KEY_F2]:
+			set_two_tap(false)
+			return
+		if key == KEY_TAB:
+			set_two_tap(not tuning.two_tap)
+			return
+		pressed = key in [KEY_SPACE, KEY_ENTER]
 	if pressed:
 		handle_tap()
+
+
+## 試玩比較用：切換兩段式／一段式並重新開始。只改這次執行，不會存回 tuning.tres
+func set_two_tap(on: bool) -> void:
+	tuning.two_tap = on
+	restart()
 
 
 ## 整個遊戲唯一的操作
