@@ -53,7 +53,9 @@ const FIRST_HANG_TICKS := 480
 const TRAP_GAP := 5
 ## 陷阱段保證的窗口是一般段落的幾成：窗口太寬的話正解離 45 度太遠，根本排不出陷阱。
 ## 鋸齒只擋 45 度那條路，從它上面或下面過去的路實際上比保證的寬
-const TRAP_WINDOW := 0.6
+const TRAP_WINDOW := 0.45
+## 陷阱段的保證窗口最少幾格（一格 1/120 秒），後段窗口本來就窄，不再打折
+const TRAP_WINDOW_MIN := 5
 ## 按下的時間窗是放手的幾倍：按太早舌頭太長會掃到荊棘，要多給一點
 const PRESS_WINDOW := 1.5
 ## 為了找「早晚都過得去」的路線最多試幾條，免得生成時卡一下
@@ -336,7 +338,7 @@ func _find_route(target: Vector2, angle: float, rope: float, window: int, trap: 
 		# 掛在 _last 下面盪的過程，盪到第 trip 次往前為止；這一趟沒路才往下算下一趟
 		_swing_until_pass_ends(swing, trip, track, swing_path)
 		if trap and trip == 0:
-			var narrow := maxi(roundi(window * TRAP_WINDOW), 1)
+			var narrow := maxi(roundi(window * TRAP_WINDOW), mini(window, TRAP_WINDOW_MIN))
 			for release in _trap_releases(track, angle, narrow):
 				for shift: float in [0.0, -30.0, 30.0]:
 					var aim := rope + shift
