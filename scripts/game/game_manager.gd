@@ -44,6 +44,7 @@ func _ready() -> void:
 	frog.anchor_manager = anchors
 	level.tuning = tuning
 	level.anchors = anchors
+	level.difficulty.load_file()
 	camera.tuning = tuning
 	camera.target = frog
 	backdrop.tuning = tuning

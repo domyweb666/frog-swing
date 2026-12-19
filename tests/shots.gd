@@ -36,7 +36,7 @@ func _ready() -> void:
 	var was_swinging := false
 	var strips := 0
 	while main.phase == Main.Phase.PLAYING and main.elapsed < 40.0:
-		_bot_hold(frog)
+		_bot_follow(frog)
 		if not swing_shot and frog.state == Frog.PlayerState.SWINGING and frog.grab_count == 2 and absf(frog.swing.theta) < 0.3:
 			swing_shot = true
 			await _shot("2-swing")
@@ -48,7 +48,7 @@ func _ready() -> void:
 			await _shot("4-far")
 		# 放開後連拍，看翻身的過程
 		var swinging: bool = frog.state == Frog.PlayerState.SWINGING
-		if was_swinging and not swinging and strips < 4 and frog.grab_count >= 4:
+		if far_shot and was_swinging and not swinging and strips < 4:
 			strips += 1
 			await _strip("6-tumble%d" % strips, frog)
 		was_swinging = swinging
@@ -68,8 +68,12 @@ func _wait(seconds: float) -> void:
 
 
 func _shot(shot_name: String) -> void:
+	# 拍的時候先凍結，不然照路線飛的機器人會錯過按放的那一格
+	main.process_mode = Node.PROCESS_MODE_DISABLED
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % shot_name)
+	await _tick()
+	main.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 ## 每隔兩個畫面格截一次青蛙附近，拼成一長條

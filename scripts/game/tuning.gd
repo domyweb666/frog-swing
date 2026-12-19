@@ -63,24 +63,14 @@ extends Resource
 @export var anchor_search_angle_down := 15.0
 
 @export_group("關卡")
+## 越來越難的那些數字（間距、出現機率、空隙）在 data/difficulty.json，不在這裡
 ## 地面危險區的高度（y 往下為正）
 @export var ground_y := 690.0
 ## 接點高度範圍
 @export var anchor_y_min := 170.0
 @export var anchor_y_max := 320.0
-## 接點間距：剛開始
-@export var gap_min_easy := 430.0
-@export var gap_max_easy := 520.0
-## 接點間距：最難時
-@export var gap_min_hard := 520.0
-@export var gap_max_hard := 640.0
-## 相鄰接點高度差上限：剛開始、最難時
-@export var height_step_easy := 60.0
-@export var height_step_hard := 150.0
 ## 相鄰接點高度差下限（避免一排都同高）
 @export var height_step_min := 25.0
-## 飛多遠難度到頂
-@export var difficulty_ramp_distance := 30000.0
 ## 前方預先生成多遠、後方多遠就回收
 @export var spawn_ahead := 2400.0
 @export var despawn_behind := 900.0
@@ -88,48 +78,16 @@ extends Resource
 @export_group("障礙物")
 ## 青蛙的輪廓要有幾顆像素碰到才算撞到。1 最嚴，調大就比較寬鬆
 @export var hit_pixels := 2
-## 飛過這段距離後才開始出現障礙物
-@export var obstacle_start_distance := 1200.0
 ## 鋸齒半徑
 @export var saw_radius := 34.0
-## 鋸齒上下飄的幅度：最難時（剛開始不飄）
-@export var saw_bob_hard := 25.0
-## 上方鋸齒出現機率：剛開始、最難時
-@export var saw_top_chance_easy := 0.3
-@export var saw_top_chance_hard := 0.6
-## 下方鋸齒出現機率：剛開始、最難時
-@export var saw_low_chance_easy := 0.2
-@export var saw_low_chance_hard := 0.5
-## 鋸齒離「舌頭長度剛好」的飛行路線至少多遠：剛開始、最難時
-@export var saw_clearance_easy := 135.0
-@export var saw_clearance_hard := 105.0
 ## 鋸齒離任何接點至少多遠
 @export var saw_anchor_distance := 120.0
-## 地刺出現機率：剛開始、最難時
-@export var spike_chance_easy := 0.3
-@export var spike_chance_hard := 0.65
-## 接點正下方的地刺，頂端離接點多遠（舌頭比這個長就會掃到）：剛開始、最難時
-@export var spike_rope_limit_easy := 400.0
-@export var spike_rope_limit_hard := 330.0
 
 @export_group("放障礙物用的參考軌跡")
-## 舌頭長度剛好時的長度，以及放開時的速度（用來估青蛙會飛過哪裡）
+## 舌頭長度剛好時的長度
 @export var ref_rope_length := 220.0
-@export var ref_release_speed := 750.0
-## 放開得剛好的角度（從正下方往前算）
+## 放開得剛好的角度（從正下方往前算），每一段會在這上下變動
 @export var ref_ideal_angle := 45.0
-## 太晚放開的角度（剛開始、最難時），會衝得很高
-@export var ref_late_angle_easy := 70.0
-@export var ref_late_angle_hard := 62.0
-## 太早放開的角度（剛開始、最難時），會飛得又平又低
-@export var ref_early_angle_easy := 18.0
-@export var ref_early_angle_hard := 27.0
-## 舌頭太短（太晚點）時的長度：剛開始、最難時。這樣會飛得比較高，上方鋸齒放在這條路線的最高點
-@export var ref_short_rope_easy := 110.0
-@export var ref_short_rope_hard := 140.0
-## 舌頭太長（太早點）時的長度：剛開始、最難時。這樣會飛得比較低，下方鋸齒放在這條路線上
-@export var ref_long_rope_easy := 380.0
-@export var ref_long_rope_hard := 320.0
 
 @export_group("鏡頭")
 ## 青蛙在畫面水平的位置（0 最左、1 最右）

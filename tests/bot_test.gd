@@ -9,10 +9,11 @@ const Frog := preload("res://scripts/player/frog.gd")
 const SwingPhysics := preload("res://scripts/player/swing_physics.gd")
 const ObstacleScene := preload("res://scenes/obstacles/Spike.tscn")
 const Obstacle := preload("res://scripts/world/obstacle.gd")
+const Difficulty := preload("res://scripts/game/difficulty.gd")
 
 const SEEDS := [11, 22, 33, 44, 55, 66, 77, 88, 99, 110]
 const RUN_LIMIT_SECONDS := 90.0
-const EXPECTED_CHECKS := 45
+const EXPECTED_CHECKS := 74
 ## 機器人覺得舌頭多長以內可以點
 const BOT_ROPE := 270.0
 ## 兩段式時機器人放開的角度（弧度）
@@ -37,6 +38,8 @@ func _ready() -> void:
 	_test_pendulum()
 	_test_attach()
 	_test_obstacle_shapes()
+	_test_difficulty_table()
+	_test_levels()
 	await _test_bot_runs()
 	await _test_restart()
 	await _test_soak()
@@ -180,6 +183,136 @@ func _lowest(frog: Node2D) -> float:
 	return low
 
 
+# ---- 難度表：讀得進來、壞表會被擋、每顆旋鈕都不越過硬界線 ----
+func _test_difficulty_table() -> void:
+	print("[難度表]")
+	var d := Difficulty.new()
+	_check(d.load_file() and d.error == "", "正式的難度表應該讀得進來：%s" % d.error)
+	_check(main.level.difficulty.knobs == d.knobs, "遊戲裡用的應該就是 data/difficulty.json")
+	_check(_same_table(d.knobs, Difficulty.DEFAULT), "內建的備用表應該和 data/difficulty.json 一樣")
+	_check(Difficulty.check(Difficulty.DEFAULT) == "", "內建的備用表自己要合格")
+	var last := d.ramp_end()
+	var outside := ""
+	for knob: String in Difficulty.LIMITS:
+		var limit: Array = Difficulty.LIMITS[knob]
+		for i in last + 200:
+			var v := d.value(knob, i)
+			if v < limit[0] or v > limit[1]:
+				outside = "%s 第 %d 個接點 %.1f" % [knob, i, v]
+	_check(outside == "", "每顆旋鈕在任何接點都不能越過硬界線：%s" % outside)
+	_check(d.value("gap_max_px", last) == d.value("gap_max_px", last * 10), "超過最後一點要持平")
+
+	# 壞表：每一種都要被擋下來
+	var bad := {}
+	for knob: String in Difficulty.LIMITS:
+		bad["%s 太小" % knob] = [knob, [0, Difficulty.LIMITS[knob][0] - 1]]
+		bad["%s 太大" % knob] = [knob, [0, Difficulty.LIMITS[knob][1] + 1]]
+	bad["編號倒退"] = ["gap_max_px", [0, 520, 10, 530, 5, 540]]
+	bad["沒成對"] = ["gap_max_px", [0, 520, 10]]
+	bad["不是從 0 開始"] = ["gap_max_px", [3, 520]]
+	bad["不是數字"] = ["gap_max_px", [0, "遠"]]
+	bad["不是一串"] = ["gap_max_px", 520]
+	bad["最小比最大還大"] = ["gap_min_px", [0, 640]]
+	var leaked := ""
+	for what: String in bad:
+		var table: Dictionary = Difficulty.DEFAULT.duplicate(true)
+		table[bad[what][0]] = bad[what][1]
+		if Difficulty.check(table) == "":
+			leaked = what
+	var missing: Dictionary = Difficulty.DEFAULT.duplicate(true)
+	missing.erase("gap_max_px")
+	if Difficulty.check(missing) == "":
+		leaked = "少一顆旋鈕"
+	_check(leaked == "", "壞表應該被擋下來：%s" % leaked)
+
+	# 真的從檔案讀一份壞表：要報錯，而且退回內建的表（下面兩行紅字是故意的）
+	print("  （接下來兩個「難度表不能用」的錯誤是測試故意弄的）")
+	var path := "user://bad_difficulty.json"
+	for text: String in ["這不是 JSON", JSON.stringify({"knobs": {"gap_max_px": [0, 9999]}})]:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+		var broken := Difficulty.new()
+		_check(not broken.load_file(path) and broken.error != "" and broken.knobs == Difficulty.DEFAULT, "壞檔案要報錯並退回內建的表")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _same_table(a: Dictionary, b: Dictionary) -> bool:
+	if a.size() != b.size():
+		return false
+	for knob: String in b:
+		if not a.has(knob) or a[knob].size() != b[knob].size():
+			return false
+		for i in b[knob].size():
+			if float(a[knob][i]) != float(b[knob][i]):
+				return false
+	return true
+
+
+# ---- 關卡：同種子同關卡、第一段就有障礙物、間距長短不一、每一段都有路 ----
+func _test_levels() -> void:
+	print("[關卡生成]")
+	var level: Node2D = main.level
+	# 同一個種子，一次補很多、一次補一點點，生出來的要一模一樣
+	level.seed_value = 4242
+	var one := _level_print(2400.0)
+	var two := _level_print(90.0)
+	_check(one.size() > 100 and one == two, "同一個種子，不管青蛙怎麼飛都要是同一關")
+	level.seed_value = 4243
+	_check(_level_print(2400.0) != one, "不同種子要是不同關")
+	# 每一段都留著過得去的路線：參考路線在 1500 個接點裡一次都不能斷（另外機器人會真的照著飛）
+	level.seed_value = 4244
+	level.reset(main._start)
+	while level.route_log.size() < 1500:
+		level.update(level._last.x)
+	_check(level.route_failures == 0, "1500 個接點裡有 %d 段沒有路" % level.route_failures)
+	var empty_first := 0
+	var failures := 0
+	var gaps: Array[float] = []
+	for s in range(1, 201):
+		level.seed_value = s
+		level.reset(main._start)
+		level.update(main._start.x)
+		failures += level.route_failures
+		var first: Node2D = main.anchors.active[0]
+		var second: Node2D = main.anchors.active[1]
+		gaps.append(second.position.x - first.position.x)
+		var has := false
+		for o in level.obstacles:
+			if o.position.x < second.position.x + 60.0:
+				has = true
+		if not has:
+			empty_first += 1
+	gaps.sort()
+	_check(empty_first == 0, "第一段飛行就要有障礙物，200 關裡有 %d 關沒有" % empty_first)
+	_check(gaps[-1] - gaps[0] > 50.0, "接點間距要長短不一")
+	_check(failures == 0, "每一段都要找得到過得去的路線，沒找到 %d 次" % failures)
+	main.restart()
+
+
+## 把前 60000 像素的接點和障礙物列成一串，拿來比對
+func _level_print(stride: float) -> Array:
+	var level: Node2D = main.level
+	var out: Array = []
+	var seen := {}
+	level.reset(main._start)
+	var x: float = main._start.x
+	while x < 60000.0:
+		level.update(x)
+		for a in main.anchors.active:
+			if a.position.x < 60000.0 and not seen.has("a%d" % a.index):
+				seen["a%d" % a.index] = true
+				out.append([a.position, a.kind])
+		for o in level.obstacles:
+			var key := "o%.3f,%.3f" % [o.position.x, o.position.y]
+			if o.position.x < 60000.0 and not seen.has(key):
+				seen[key] = true
+				out.append([o.position, o.kind, o.size, o.bob_amp])
+		x += stride
+	out.sort_custom(func(p: Array, q: Array) -> bool: return p[0].x < q[0].x)
+	return out
+
+
 # ---- 機器人實際玩 ----
 var _rel_count := 0
 var _rel_auto_before := 0
@@ -222,6 +355,28 @@ func _bot_hold(frog: Node2D) -> void:
 				frog.press()
 
 
+## 看得到路的機器人：照生成器留的參考路線按放。走得完就證明每一段真的過得去
+var _follow_grabs := 0
+var _follow_ticks := 0
+var _follow_swinging := false
+
+func _bot_follow(frog: Node2D) -> void:
+	var swinging: bool = frog.state == Frog.PlayerState.SWINGING
+	if frog.grab_count != _follow_grabs or swinging != _follow_swinging:
+		_follow_grabs = frog.grab_count
+		_follow_swinging = swinging
+		_follow_ticks = 0
+	if frog.grab_count > 0:
+		var step: Vector3i = main.level.route_log[frog.last_index]
+		if swinging and _follow_ticks == step.x:
+			frog.lift()
+			_follow_swinging = false
+			_follow_ticks = 0
+		elif not swinging and not frog.holding and _follow_ticks == step.y:
+			frog.press()
+	_follow_ticks += 1
+
+
 func _test_bot_runs() -> void:
 	print("[機器人試玩 %d 局]" % SEEDS.size())
 	var frog: Node2D = main.frog
@@ -246,7 +401,7 @@ func _test_bot_runs() -> void:
 					worst_next_tick_jump = maxf(worst_next_tick_jump, (frog.velocity - _rel_v).length())
 			if frog.state == Frog.PlayerState.SWINGING:
 				_swing_speed = frog.velocity.length()
-			_bot_hold(frog)
+			_bot_follow(frog)
 			max_nodes = maxi(max_nodes, main.anchors.get_child_count() + main.level.get_child_count())
 			await _tick()
 		grabs.append(frog.grab_count)
@@ -416,7 +571,8 @@ func _test_soak() -> void:
 	_check(saws_offscreen == 0, "鋸齒不該放在畫面上緣之外")
 	_check(count_late <= count_early + 3, "飛很遠之後節點數不該比前段多")
 	_check(count_late < 80, "節點總數應該有上限")
-	_check(max_gap <= t.gap_max_hard + t.height_step_hard, "相鄰接點距離不該超過設定的上限")
+	var d: Difficulty = level.difficulty
+	_check(max_gap <= d.value("gap_max_px", d.ramp_end()) + d.value("height_step_px", d.ramp_end()), "相鄰接點距離不該超過設定的上限")
 	_check(max_y - min_y > 80.0, "接點高度應該有變化")
 	_check(worst_streak < 4, "不該連續好幾個接點都在同一高度")
 	main.set_physics_process(true)

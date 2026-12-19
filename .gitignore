@@ -3,3 +3,5 @@
 export_presets.cfg
 shots/
 .vibe/.turn-count
+# 存活表跑批的逐局結果
+sim/
