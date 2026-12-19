@@ -12,6 +12,7 @@ const Obstacle := preload("res://scripts/world/obstacle.gd")
 
 const SEEDS := [11, 22, 33, 44, 55, 66, 77, 88, 99, 110]
 const RUN_LIMIT_SECONDS := 90.0
+const EXPECTED_CHECKS := 41
 
 var _passed := 0
 var _fails: Array[String] = []
@@ -39,6 +40,10 @@ func _ready() -> void:
 	print("通過 %d 項，沒過 %d 項" % [_passed, _fails.size()])
 	for f in _fails:
 		print("  沒過：", f)
+	# 中途有腳本出錯會少跑項目，項目數不對也算沒過
+	if _passed + _fails.size() < EXPECTED_CHECKS:
+		_fails.append("只跑了 %d 項，應該至少 %d 項（中途有錯）" % [_passed + _fails.size(), EXPECTED_CHECKS])
+		print("  沒過：", _fails[-1])
 	if _fails.is_empty():
 		print("全部通過")
 	get_tree().quit(0 if _fails.is_empty() else 1)
@@ -255,6 +260,11 @@ func _test_soak() -> void:
 	var worst_streak := 0
 	var last_checked: Node2D = null
 	var total_px := 600000.0
+	var seen_saws := {}
+	var saws_top := 0
+	var saws_low := 0
+	var saws_offscreen := 0
+	var saw_min_dist := INF
 	while x < total_px:
 		x += 300.0
 		level.update(x)
@@ -277,12 +287,34 @@ func _test_soak() -> void:
 			else:
 				same_height_streak = 0
 			worst_streak = maxi(worst_streak, same_height_streak)
+		for o in level.obstacles:
+			if o.kind != Obstacle.Kind.SAW or seen_saws.has(o.position.x):
+				continue
+			seen_saws[o.position.x] = true
+			var nearest := INF
+			var line_y := 0.0
+			for a in act:
+				var dist: float = a.position.distance_to(o.position)
+				if dist < nearest:
+					nearest = dist
+					line_y = a.position.y
+			saw_min_dist = minf(saw_min_dist, nearest)
+			if o.position.y < line_y:
+				saws_top += 1
+			else:
+				saws_low += 1
+			if o.position.y < 34.0:
+				saws_offscreen += 1
 		if not act.is_empty():
 			last_checked = act[-1]
 	print("  飛了 %d m：前段節點最多 %d，後段最多 %d，池子裡接點 %d、障礙物 %d" % [
 		GameState.to_meters(total_px), count_early, count_late, anchors.pooled_count(), level.pooled_count()])
 	print("  相鄰接點最遠 %.0f（舌頭 %.0f），高度範圍 %.0f～%.0f，連續同高最多 %d 個" % [
 		max_gap, t.max_tongue_length, min_y, max_y, worst_streak])
+	print("  鋸齒：上方 %d 顆、下方 %d 顆，離接點最近 %.0f" % [saws_top, saws_low, saw_min_dist])
+	_check(saws_top > 100 and saws_low > 100, "上方和下方都要有鋸齒")
+	_check(saw_min_dist >= t.saw_anchor_distance - 1.0, "鋸齒不該貼著接點")
+	_check(saws_offscreen == 0, "鋸齒不該放在畫面上緣之外")
 	_check(count_late <= count_early + 3, "飛很遠之後節點數不該比前段多")
 	_check(count_late < 80, "節點總數應該有上限")
 	_check(max_gap <= t.max_tongue_length, "相鄰接點距離不該超過舌頭長度")

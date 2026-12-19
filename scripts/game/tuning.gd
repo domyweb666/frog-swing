@@ -59,8 +59,8 @@ extends Resource
 ## 地面危險區的高度（y 往下為正）
 @export var ground_y := 690.0
 ## 接點高度範圍
-@export var anchor_y_min := 130.0
-@export var anchor_y_max := 300.0
+@export var anchor_y_min := 170.0
+@export var anchor_y_max := 320.0
 ## 接點間距：剛開始
 @export var gap_min_easy := 250.0
 @export var gap_max_easy := 330.0
@@ -89,12 +89,34 @@ extends Resource
 ## 地刺高度：剛開始、最難時
 @export var spike_height_easy := 90.0
 @export var spike_height_hard := 170.0
-## 鋸齒出現機率：最難時（剛開始是 0）
-@export var saw_chance_hard := 0.4
 ## 鋸齒半徑
 @export var saw_radius := 34.0
-## 鋸齒上下飄的幅度：最難時
-@export var saw_bob_hard := 60.0
+## 鋸齒上下飄的幅度：最難時（剛開始不飄）
+@export var saw_bob_hard := 30.0
+## 上方鋸齒出現機率：剛開始、最難時
+@export var saw_top_chance_easy := 0.3
+@export var saw_top_chance_hard := 0.6
+## 下方鋸齒出現機率：剛開始、最難時
+@export var saw_low_chance_easy := 0.12
+@export var saw_low_chance_hard := 0.4
+## 鋸齒離「放手放得剛好」的飛行路線至少多遠：剛開始、最難時
+@export var saw_clearance_easy := 135.0
+@export var saw_clearance_hard := 100.0
+## 鋸齒離任何接點至少多遠
+@export var saw_anchor_distance := 120.0
+
+@export_group("放鋸齒用的參考軌跡")
+## 假設的舌頭長度與放手速度（用來估青蛙會飛過哪裡）
+@export var ref_rope_length := 260.0
+@export var ref_release_speed := 850.0
+## 放得剛好的放手角度（從正下方往前算）
+@export var ref_release_angle := 45.0
+## 太晚放手的角度：剛開始、最難時。上方鋸齒放在這條路線的最高點
+@export var ref_late_angle_easy := 78.0
+@export var ref_late_angle_hard := 66.0
+## 太早放手的角度：剛開始、最難時。下方鋸齒放在這條路線上
+@export var ref_early_angle_easy := 18.0
+@export var ref_early_angle_hard := 28.0
 
 @export_group("鏡頭")
 ## 青蛙在畫面水平的位置（0 最左、1 最右）
