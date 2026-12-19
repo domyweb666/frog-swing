@@ -60,7 +60,28 @@ func _ready() -> void:
 		await _death_shot(s, frog)
 	await _wait(1.0)
 	await _shot("5-over")
+	# 真的輸入管線：按廣告不重來。再換成手機那種更寬的畫面看一次，按旁邊才重來
+	await _real_touch(Ads.banner_rect().get_center())
+	print("TOUCH banner stays=", main.phase == Main.Phase.GAME_OVER)
+	get_window().size = Vector2i(1170, 540)
+	await _wait(0.5)
+	await _shot("5-over-wide")
+	await _real_touch(Ads.banner_rect().get_center())
+	print("TOUCH banner stays (wide)=", main.phase == Main.Phase.GAME_OVER)
+	await _real_touch(get_viewport().get_visible_rect().size - Vector2(150, 120))
+	print("TOUCH thumb restarts=", main.phase == Main.Phase.READY, " banner hidden=", not Ads.is_banner_visible())
+	await _shot("8-ready-again")
 	get_tree().quit()
+
+
+func _real_touch(at: Vector2) -> void:
+	for down in [true, false]:
+		var ev := InputEventScreenTouch.new()
+		ev.position = get_viewport().get_final_transform() * at
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+		await get_tree().process_frame
 
 
 func _wait(seconds: float) -> void:

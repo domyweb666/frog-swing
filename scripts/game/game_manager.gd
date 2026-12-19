@@ -71,11 +71,15 @@ func restart() -> void:
 	_milestone = 0
 	_seen_state = frog.state
 	hud.show_ready(not GameState.title_shown)
+	Ads.hide_banner()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			# 死掉的畫面上按到廣告，不算再來一次
+			if phase == Phase.GAME_OVER and Ads.blocks(event.position):
+				return
 			handle_press()
 		else:
 			handle_lift()
@@ -215,3 +219,4 @@ func _game_over() -> void:
 	_is_new_record = is_new
 	hud.update_score(distance, GameState.best_distance, elapsed)
 	hud.show_game_over(distance, GameState.best_distance, is_new, elapsed)
+	Ads.show_banner()

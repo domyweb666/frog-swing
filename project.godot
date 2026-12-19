@@ -15,6 +15,7 @@ config/features=PackedStringArray("4.7", "Mobile")
 
 GameState="*res://autoload/game_state.gd"
 Sfx="*res://autoload/sfx.gd"
+Ads="*res://autoload/ads.gd"
 
 [display]
 

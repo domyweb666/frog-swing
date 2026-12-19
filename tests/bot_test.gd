@@ -13,7 +13,7 @@ const Difficulty := preload("res://scripts/game/difficulty.gd")
 
 const SEEDS := [11, 22, 33, 44, 55, 66, 77, 88, 99, 110]
 const RUN_LIMIT_SECONDS := 90.0
-const EXPECTED_CHECKS := 74
+const EXPECTED_CHECKS := 85
 ## 機器人覺得舌頭多長以內可以點
 const BOT_ROPE := 270.0
 ## 兩段式時機器人放開的角度（弧度）
@@ -42,6 +42,7 @@ func _ready() -> void:
 	_test_levels()
 	await _test_bot_runs()
 	await _test_restart()
+	await _test_ad_banner()
 	await _test_soak()
 	print("")
 	print("通過 %d 項，沒過 %d 項" % [_passed, _fails.size()])
@@ -494,6 +495,56 @@ func _test_restart() -> void:
 	main.handle_lift()
 	_check(held_ok and frog.state == Frog.PlayerState.RETRACTING, "按著就一直黏著，放手才放開")
 	main.restart()
+
+
+# ---- 橫幅廣告：只在死掉的畫面出現，按到它不會重來 ----
+func _touch(at: Vector2) -> void:
+	main._last_tap_frame = -1
+	var ev := InputEventScreenTouch.new()
+	ev.position = at
+	ev.pressed = true
+	main._unhandled_input(ev)
+
+
+func _die_and_wait() -> void:
+	main._game_over()
+	for i in 120:
+		await _tick()
+
+
+func _test_ad_banner() -> void:
+	print("[橫幅廣告]")
+	var was_loaded: bool = Ads.loaded
+	Ads.loaded = true
+	main.restart()
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	var on_banner := Vector2(screen.x * 0.5, 40.0)
+	var below_banner := Vector2(screen.x * 0.5, Ads.BANNER_SIZE.y + Ads.GUARD - 5.0)
+	var thumb := Vector2(screen.x - 150.0, screen.y - 120.0)
+	_check(not Ads.is_banner_visible(), "準備起跳時不該有廣告")
+	_touch(on_banner)
+	_check(main.phase == Main.Phase.PLAYING, "沒有廣告的時候，按正上方也要能起跳")
+	_check(not Ads.is_banner_visible(), "玩的時候不該有廣告")
+	main._game_over()
+	_check(Ads.is_banner_visible(), "死掉後橫幅要跟成績一起出現")
+	_check(not main.hud._score.visible, "死掉後上方的公尺數要收起來，讓給橫幅")
+	for i in 120:
+		await _tick()
+	_check(not Ads.banner_rect().grow(Ads.GUARD).intersects(main.hud._panel.get_global_rect()), "橫幅不該擠到成績面板")
+	_touch(on_banner)
+	_touch(below_banner)
+	_check(main.phase == Main.Phase.GAME_OVER, "按到廣告或它的邊邊，不該重來")
+	_touch(thumb)
+	_check(main.phase == Main.Phase.READY, "按其他地方要能重來")
+	_check(not Ads.is_banner_visible(), "按下再來一次，橫幅要馬上收掉")
+	# 沒載到廣告：畫面空著，按哪裡都能重來
+	Ads.loaded = false
+	_touch(thumb)
+	await _die_and_wait()
+	_check(not Ads.is_banner_visible(), "沒載到廣告就不該出現橫幅")
+	_touch(on_banner)
+	_check(main.phase == Main.Phase.READY, "沒載到廣告時，按正上方也要能重來")
+	Ads.loaded = was_loaded
 
 
 # ---- 飛很遠：物件數不會一直長、每個接點都搆得到 ----

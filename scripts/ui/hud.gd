@@ -153,6 +153,8 @@ func update_score(distance: float, best: float, time: float) -> void:
 
 func show_game_over(distance: float, best: float, is_new: bool, time: float) -> void:
 	_panel.visible = true
+	# 面板裡已經有這次的公尺數，上面讓給橫幅廣告
+	_score.visible = false
 	var head := "新紀錄！" if is_new else "遊戲結束"
 	_result.text = "%s\n這次 %d m\n最高 %d m\n時間 %s" % [
 		head, GameState.to_meters(distance), GameState.to_meters(best), _clock(time)]
