@@ -36,9 +36,9 @@ extends Resource
 ## 比這個還近的接點不抓（太近會原地打轉）
 @export var min_tongue_length := 90.0
 ## 伸舌速度
-@export var tongue_extension_speed := 2600.0
+@export var tongue_extension_speed := 5200.0
 ## 收舌速度
-@export var tongue_retraction_speed := 3200.0
+@export var tongue_retraction_speed := 5200.0
 ## 沒抓到時，舌頭伸到最長的幾成就收回
 @export var miss_length_ratio := 0.55
 
