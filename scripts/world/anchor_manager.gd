@@ -6,6 +6,7 @@ const AnchorScene := preload("res://scenes/anchors/AnchorPoint.tscn")
 ## 場上的接點，由左到右
 var active: Array[Node2D] = []
 var _pool: Array[Node2D] = []
+var _next_index := 0
 
 
 func spawn(pos: Vector2, kind: int) -> Node2D:
@@ -16,6 +17,8 @@ func spawn(pos: Vector2, kind: int) -> Node2D:
 	else:
 		a = _pool.pop_back()
 	a.setup(pos, kind)
+	a.index = _next_index
+	_next_index += 1
 	active.append(a)
 	return a
 
@@ -36,6 +39,7 @@ func clear() -> void:
 	for a in active:
 		_retire(a)
 	active.clear()
+	_next_index = 0
 
 
 func pooled_count() -> int:
@@ -49,32 +53,33 @@ func _retire(a: Node2D) -> void:
 	_pool.append(a)
 
 
-func set_highlight(target: Node2D) -> void:
+func set_highlight(target: Node2D, reachable := true) -> void:
 	for a in active:
 		a.highlighted = (a == target)
+	if target != null:
+		target.reachable = reachable
 
 
-## 自動換接點用：前方搆得到、角度合格的接點裡最近的一個；exclude 是剛放開的那個，不算。
-func find_nearest(from: Vector2, t: Resource, exclude: Node2D = null) -> Node2D:
-	var reach: float = minf(t.anchor_search_range, t.max_tongue_length)
-	var best: Node2D = null
-	var best_dist := INF
+## 下一個目標：編號比 after_index 大、而且還在青蛙前方的接點裡最前面的那一個。
+## 一次只認這一個，不會跳過它去抓更遠的。可能還搆不到。
+func find_next(from: Vector2, after_index: int, t: Resource) -> Node2D:
 	for a in active:
-		if not a.usable or a == exclude:
-			continue
-		var d: Vector2 = a.global_position - from
-		if d.x < t.anchor_min_forward:
-			continue
-		var dist := d.length()
-		if dist > reach or dist < t.min_tongue_length:
-			continue
-		var angle_up := rad_to_deg(atan2(-d.y, d.x))
-		if angle_up > t.anchor_search_angle_up or angle_up < -t.anchor_search_angle_down:
-			continue
-		if dist < best_dist:
-			best_dist = dist
-			best = a
-	return best
+		if a.usable and a.index > after_index and a.global_position.x - from.x >= t.anchor_min_forward:
+			return a
+	return null
+
+
+## 舌頭現在搆不搆得到：距離與角度都要合格
+func is_reachable(from: Vector2, a: Node2D, t: Resource) -> bool:
+	var reach: float = minf(t.anchor_search_range, t.max_tongue_length)
+	var d: Vector2 = a.global_position - from
+	if d.x < t.anchor_min_forward:
+		return false
+	var dist := d.length()
+	if dist > reach or dist < t.min_tongue_length:
+		return false
+	var angle_up := rad_to_deg(atan2(-d.y, d.x))
+	return angle_up <= t.anchor_search_angle_up and angle_up >= -t.anchor_search_angle_down
 
 
 ## 幫每個合格的接點打分數，回傳最高分的；沒有合格的回傳 null。

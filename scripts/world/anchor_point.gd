@@ -5,6 +5,14 @@ extends Node2D
 enum Kind { LEAF, BRANCH, VINE }
 
 var kind: int = Kind.LEAF
+## 由左到右的編號
+var index := 0
+## 被圈起來時，現在搆不搆得到（搆不到畫淡一點）
+var reachable := true:
+	set(value):
+		if reachable != value:
+			reachable = value
+			queue_redraw()
 ## 還能不能抓
 var usable := true
 ## 現在點下去會抓到這一個
@@ -50,4 +58,7 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, 13.0, Color(1, 1, 1, 0.95))
 	draw_circle(Vector2.ZERO, 9.0, Color(1.0, 0.75, 0.2))
 	if highlighted:
-		draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 28, Color(1.0, 0.45, 0.62), 4.0, true)
+		if reachable:
+			draw_arc(Vector2.ZERO, 23.0, 0.0, TAU, 28, Color(1.0, 0.45, 0.62), 5.0, true)
+		else:
+			draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 28, Color(1.0, 1.0, 1.0, 0.7), 3.0, true)

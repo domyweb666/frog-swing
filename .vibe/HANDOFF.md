@@ -9,6 +9,11 @@
 - 等多米試玩回饋三題：抓取直不直覺、擺盪自不自然、放開後速度夠不夠。說明在 docs/試玩說明.md。
 
 - 2026-12-20 多米回饋「手感怪，要點一下就好」：加 tuning.auto_regrab（預設開）。擺盪中點一下＝放開＋自動朝最近的下一個接點吐舌（frog.gd 的 _try_auto_grab、anchor_manager.find_nearest）；起跳後也會自動黏第一個。關掉就是規格書的兩段式。障礙物位置還沒照新操作重排，等多米確認操作後再做。自動試玩 43 項。
+- 2026-12-20 多米確認「點一下」操作可以，再提三件，都做了（自動試玩 44 項）：
+  - 接點太密會盪過頭 → 間距拉到 430～640，目標固定是「下一個」編號的接點（anchor.index、anchor_manager.find_next／is_reachable、frog.last_index），不跳過。
+  - 舌頭盪到一半要自己收回 → tuning.auto_release（預設開）、auto_release_angle 45 度、tongue_hold_time 1.6 秒；frog._step_hold。放開後不會自動再黏，要玩家點。
+  - 障礙物照新路線重排 → 飛多高只看舌頭長度：短舌頭路線最高點放上方鋸齒、長舌頭路線放下方鋸齒、地刺在下一個接點正下方（level_generator._spawn_obstacles）。參考值用機器人實測校正（舌頭 220、速度 750）。
+  - 等多米試玩這一版。
 
 ## 怎麼跑
 - Godot：E:\老虎機釣魚\tools\godot\Godot_v4.7.2-stable_win64(_console).exe

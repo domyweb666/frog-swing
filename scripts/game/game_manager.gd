@@ -107,7 +107,7 @@ func _update_highlight() -> void:
 	var target: Node2D = null
 	if frog.state == Frog.PlayerState.FLYING or frog.state == Frog.PlayerState.SWINGING:
 		target = frog.next_target()
-	anchors.set_highlight(target)
+	anchors.set_highlight(target, frog.can_reach(target))
 
 
 func _is_frog_hit() -> bool:

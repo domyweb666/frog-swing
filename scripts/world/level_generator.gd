@@ -74,11 +74,6 @@ func _spawn_next() -> void:
 	if _last.y + dy_pick < tuning.anchor_y_min or _last.y + dy_pick > tuning.anchor_y_max:
 		dy_pick = -dy_pick
 	var y := clampf(_last.y + dy_pick, tuning.anchor_y_min, tuning.anchor_y_max)
-	# 直線距離不准超過舌頭搆得到的範圍
-	var max_reach: float = tuning.max_tongue_length * tuning.reach_limit_ratio
-	var dy := y - _last.y
-	if gap * gap + dy * dy > max_reach * max_reach:
-		gap = sqrt(maxf(max_reach * max_reach - dy * dy, 100.0 * 100.0))
 	var next := Vector2(_last.x + gap, y)
 	anchors.spawn(next, _rng.randi_range(0, 2))
 	_spawned += 1
@@ -87,58 +82,58 @@ func _spawn_next() -> void:
 	_last = next
 
 
-## 障礙物不是亂放的：先估青蛙抓住 a 之後會怎麼飛，再把東西放在「放手時機不對」會經過的地方。
-## - 地刺：a 和 b 中間的地面，舌頭抓太長、盪太低會掃到
-## - 上方鋸齒：太晚放手會衝到的最高點
-## - 下方鋸齒：太早放手會掉到的地方
-## 放得剛好的那條路線永遠留著空隙。
+## 障礙物不是亂放的。青蛙從 a 到 b 的路線是：掛在 a 下面盪 → 盪到一半舌頭自己放開 → 飛一段 → 點一下黏住 b。
+## 放開的角度是固定的，所以飛多高只看「黏 a 的時候舌頭多長」：
+## 舌頭短（上一次太晚點）→ 放開的位置高 → 飛得高；舌頭長（太早點）→ 放開的位置低 → 飛得低。
+## - 上方鋸齒：放在舌頭太短那條路線的最高點
+## - 下方鋸齒：放在舌頭太長那條路線的最高點
+## - 地刺：放在 b 的正下方，黏 b 的時候舌頭太長會掃到
+## 舌頭長度剛好的那條路線永遠留著空隙。
 func _spawn_obstacles(a: Vector2, b: Vector2, d: float) -> void:
 	var clear := lerpf(tuning.saw_clearance_easy, tuning.saw_clearance_hard, d)
 	var bob := lerpf(0.0, tuning.saw_bob_hard, clampf(d * 2.0 - 1.0, 0.0, 1.0))
-	var placed := 0
-	var max_per_gap := 2 if d < 0.6 else 3
-	var has_spike := false
+	var angle: float = tuning.auto_release_angle
+	var t_apex: float = tuning.ref_release_speed * sin(deg_to_rad(angle)) / tuning.gravity
+	var has_low := false
 
 	if _rng.randf() < lerpf(tuning.saw_top_chance_easy, tuning.saw_top_chance_hard, d):
-		var late := lerpf(tuning.ref_late_angle_easy, tuning.ref_late_angle_hard, d)
-		var t_apex: float = tuning.ref_release_speed * sin(deg_to_rad(late)) / tuning.gravity
-		var p := _flight_point(a, late, t_apex)
+		var rope := lerpf(tuning.ref_short_rope_easy, tuning.ref_short_rope_hard, d)
+		var p := _flight_point(a, rope, t_apex)
 		p.y = minf(p.y, _ideal_y(a, p.x) - clear)
 		p = _keep_off_anchor(p, a, -1.0)
 		p = _keep_off_anchor(p, b, -1.0)
 		# 太高會跑出畫面，看不到的不放
 		if p.y >= tuning.saw_radius + 10.0:
-			_place(Obstacle.Kind.SAW, p, tuning.saw_radius, bob)
-			placed += 1
+			_place(Obstacle.Kind.SAW, p, tuning.saw_radius, bob, "top")
 
-	if _rng.randf() < lerpf(tuning.spike_chance_easy, tuning.spike_chance_hard, d):
-		var h := lerpf(tuning.spike_height_easy, tuning.spike_height_hard, d) + _rng.randf_range(-20.0, 20.0)
-		_place(Obstacle.Kind.SPIKE, Vector2((a.x + b.x) * 0.5 + _rng.randf_range(-40.0, 40.0), tuning.ground_y), h)
-		placed += 1
-		has_spike = true
-
-	# 同一段不同時放地刺和下方鋸齒，免得下面整個封死
-	if not has_spike and placed < max_per_gap and _rng.randf() < lerpf(tuning.saw_low_chance_easy, tuning.saw_low_chance_hard, d):
-		var early := lerpf(tuning.ref_early_angle_easy, tuning.ref_early_angle_hard, d)
-		var p := _flight_point(a, early, 0.42)
+	if _rng.randf() < lerpf(tuning.saw_low_chance_easy, tuning.saw_low_chance_hard, d):
+		var rope := lerpf(tuning.ref_long_rope_easy, tuning.ref_long_rope_hard, d)
+		var p := _flight_point(a, rope, t_apex)
 		p.y = maxf(p.y, _ideal_y(a, p.x) + clear)
 		p = _keep_off_anchor(p, b, 1.0)
-		if p.y <= tuning.ground_y - tuning.saw_radius - 40.0:
-			_place(Obstacle.Kind.SAW, p, tuning.saw_radius, bob)
+		if p.y <= tuning.ground_y - tuning.saw_radius - 40.0 and p.x < b.x - 60.0:
+			_place(Obstacle.Kind.SAW, p, tuning.saw_radius, bob, "low")
+			has_low = true
+
+	# 同一段不同時放下方鋸齒和地刺，免得下面整個封死
+	if not has_low and _rng.randf() < lerpf(tuning.spike_chance_easy, tuning.spike_chance_hard, d):
+		var limit := lerpf(tuning.spike_rope_limit_easy, tuning.spike_rope_limit_hard, d)
+		var h: float = tuning.ground_y - (b.y + limit) + _rng.randf_range(-15.0, 15.0)
+		if h >= 50.0:
+			_place(Obstacle.Kind.SPIKE, Vector2(b.x + _rng.randf_range(-30.0, 30.0), tuning.ground_y), h)
 
 
-## 抓住 a、在 angle_deg 放手後過 time 秒，青蛙大概在哪
-func _flight_point(a: Vector2, angle_deg: float, time: float) -> Vector2:
-	var th := deg_to_rad(angle_deg)
+## 黏住 a、舌頭長度 rope，盪到一半放開後過 time 秒，青蛙大概在哪
+func _flight_point(a: Vector2, rope: float, time: float) -> Vector2:
+	var th := deg_to_rad(tuning.auto_release_angle)
 	var v: float = tuning.ref_release_speed
-	var rope: float = tuning.ref_rope_length
 	var release: Vector2 = a + Vector2(sin(th), cos(th)) * rope
 	return release + Vector2(v * cos(th) * time, -v * sin(th) * time + 0.5 * tuning.gravity * time * time)
 
 
-## 放得剛好的那條路線，在某個 x 的高度（放手前是圓弧，放手後是拋物線）
+## 舌頭長度剛好的那條路線，在某個 x 的高度（放開前是圓弧，放開後是拋物線）
 func _ideal_y(a: Vector2, x: float) -> float:
-	var th := deg_to_rad(tuning.ref_release_angle)
+	var th := deg_to_rad(tuning.auto_release_angle)
 	var rope: float = tuning.ref_rope_length
 	var v: float = tuning.ref_release_speed
 	var release: Vector2 = a + Vector2(sin(th), cos(th)) * rope
@@ -163,7 +158,7 @@ func _keep_off_anchor(p: Vector2, anchor: Vector2, dir: float) -> Vector2:
 	return p
 
 
-func _place(kind: int, pos: Vector2, size: float, bob := 0.0) -> void:
+func _place(kind: int, pos: Vector2, size: float, bob := 0.0, where := "") -> void:
 	var o: Node2D
 	if _pool.is_empty():
 		o = ObstacleScene.instantiate()
@@ -172,6 +167,7 @@ func _place(kind: int, pos: Vector2, size: float, bob := 0.0) -> void:
 		o = _pool.pop_back()
 	o.rotation = 0.0
 	o.setup(kind, pos, size, bob)
+	o.set_meta("where", where)
 	obstacles.append(o)
 
 

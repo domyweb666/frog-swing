@@ -64,7 +64,7 @@ func show_ready(show_title: bool) -> void:
 	_panel.visible = false
 	_title.visible = show_title
 	_hint.visible = true
-	_hint.text = "點一下起跳\n盪的時候點一下，換到下一個接點"
+	_hint.text = "點一下起跳\n舌頭盪到一半會自己放開，再點一下黏下一個"
 	update_score(0.0, GameState.best_distance, 0.0)
 
 

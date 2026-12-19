@@ -13,6 +13,9 @@ var length := 0.0
 ## 舌尖的世界座標
 var tip := Vector2.ZERO
 
+## 0 = 剛黏住，1 = 快要自己放開了（越接近 1 舌頭越細越白）
+var strain := 0.0
+
 var _target: Node2D = null
 var _dir := Vector2.RIGHT
 var _limit := 0.0
@@ -22,6 +25,7 @@ var _wobble := 0.0
 func reset() -> void:
 	mode = Mode.IDLE
 	length = 0.0
+	strain = 0.0
 	_target = null
 	queue_redraw()
 
@@ -57,6 +61,7 @@ func start_retract(mouth: Vector2) -> void:
 	mode = Mode.RETRACTING
 	_target = null
 	_wobble = 1.0
+	strain = 0.0
 
 
 func step(dt: float, mouth: Vector2, extend_speed: float, retract_speed: float) -> int:
@@ -108,7 +113,12 @@ func _draw() -> void:
 			# 收回時甩一下
 			p += normal * sin(t * TAU * 1.5 + _wobble * 9.0) * 10.0 * _wobble * sin(t * PI)
 		points.append(p)
-	draw_polyline(points, COLOR_DARK, 11.0, true)
-	draw_polyline(points, COLOR, 7.0, true)
+	var thin := 1.0
+	var color := COLOR
+	if mode == Mode.STUCK:
+		thin = 1.0 - 0.55 * strain
+		color = COLOR.lerp(Color.WHITE, strain * strain * 0.8)
+	draw_polyline(points, COLOR_DARK, 11.0 * thin, true)
+	draw_polyline(points, color, 7.0 * thin, true)
 	draw_circle(end, 8.0, COLOR_DARK)
 	draw_circle(end, 5.5, COLOR)
