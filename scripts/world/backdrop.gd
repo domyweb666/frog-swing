@@ -3,6 +3,7 @@ extends Node2D
 
 const PixelArt := preload("res://scripts/world/pixel_art.gd")
 const PX := PixelArt.PX
+const PixelMask := preload("res://scripts/world/pixel_mask.gd")
 const SKY := Color("4ec0ca")
 const CLOUDS := preload("res://assets/art/bg_clouds.png")
 const FAR := preload("res://assets/art/bg_far.png")
@@ -43,6 +44,21 @@ func _draw() -> void:
 	_tiles(THORNS, 0.0, left, right, ground - THORN_RISE)
 	var below := ground - THORN_RISE + THORNS.get_height() * PX
 	draw_rect(Rect2(left, below - 1.0, right - left, 400.0), THORN_FILL)
+
+
+## 世界座標的這一點有沒有落在荊棘上（跟 _tiles 的排法一致：奇數張左右相反）
+func thorn_covers(point: Vector2) -> bool:
+	var y := floori((point.y - (tuning.ground_y - THORN_RISE)) / PX)
+	if y < 0:
+		return false
+	if y >= THORNS.get_height():
+		return true
+	var w := THORNS.get_width()
+	var x := floori(point.x / PX)
+	var col := posmod(x, w)
+	if posmod(floori(float(x) / w), 2) == 1:
+		col = w - 1 - col
+	return PixelMask.solid(THORNS, col, y)
 
 
 ## factor：0 = 黏在畫面上不動，1 = 跟世界一起動。bottom 是這層的底邊，底下補同一排的顏色

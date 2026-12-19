@@ -15,7 +15,10 @@ const Tongue := preload("res://scripts/player/tongue_controller.gd")
 
 const Sheet := preload("res://scripts/player/frog_sheet.gd")
 const Art := preload("res://assets/art/frog.png")
+const PixelMask := preload("res://scripts/world/pixel_mask.gd")
 const PX := 3.0
+## 輪廓離中心最遠多少，碰撞粗篩用
+const REACH := Sheet.CELL * PX * 0.75
 
 @export var tuning: Resource
 
@@ -291,10 +294,20 @@ func _pick_cell() -> void:
 	tongue.show_behind_parent = sin(angle) < -0.15
 
 
-func _draw() -> void:
+## 現在畫在畫面上的青蛙輪廓（世界座標），撞到沒有就用這些點去比
+func outline_points() -> PackedVector2Array:
+	var pose := Transform2D(_body_rot + _flip_left, _pose_scale() * PX, 0.0, global_position)
+	return pose * PixelMask.cell_edge(Art, _cell, Sheet.CELL)
+
+
+func _pose_scale() -> Vector2:
 	var stretch := 1.0 + 0.14 * _squash
+	return Vector2(1.0 / stretch, stretch)
+
+
+func _draw() -> void:
 	var half := Sheet.CELL * PX * 0.5
-	draw_set_transform(Vector2.ZERO, _body_rot + _flip_left, Vector2(1.0 / stretch, stretch))
+	draw_set_transform(Vector2.ZERO, _body_rot + _flip_left, _pose_scale())
 	draw_texture_rect_region(Art, Rect2(-half, -half, half * 2.0, half * 2.0),
 		Rect2(Vector2(_cell * Sheet.CELL), Vector2(Sheet.CELL, Sheet.CELL)))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

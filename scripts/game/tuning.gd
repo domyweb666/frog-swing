@@ -86,6 +86,8 @@ extends Resource
 @export var despawn_behind := 900.0
 
 @export_group("障礙物")
+## 青蛙的輪廓要有幾顆像素碰到才算撞到。1 最嚴，調大就比較寬鬆
+@export var hit_pixels := 2
 ## 飛過這段距離後才開始出現障礙物
 @export var obstacle_start_distance := 1200.0
 ## 鋸齒半徑

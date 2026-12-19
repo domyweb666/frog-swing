@@ -126,16 +126,58 @@ func _test_attach() -> void:
 
 func _test_obstacle_shapes() -> void:
 	print("[障礙物碰撞]")
+	var frog: Node2D = main.frog
 	var o: Node2D = ObstacleScene.instantiate()
-	add_child(o)
-	o.setup(Obstacle.Kind.SPIKE, Vector2(0, 690), 100.0)
-	_check(o.hits(Vector2(0, 600), 26.0), "青蛙壓在地刺頂端應該算撞到")
-	_check(not o.hits(Vector2(0, 540), 26.0), "青蛙在地刺上方有空隙不該算撞到")
-	_check(not o.hits(Vector2(120, 650), 26.0), "青蛙在地刺旁邊不該算撞到")
-	o.setup(Obstacle.Kind.SAW, Vector2(0, 300), 34.0)
-	_check(o.hits(Vector2(30, 300), 26.0), "青蛙碰到鋸齒應該算撞到")
-	_check(not o.hits(Vector2(90, 300), 26.0), "青蛙離鋸齒夠遠不該算撞到")
+	main.level.add_child(o)
+	main.level.obstacles.append(o)
+	# 從八個方向把鋸齒慢慢靠過去，第一次判定撞到時，畫面上的空隙要小於一顆像素
+	var worst := 0.0
+	frog.global_position = Vector2(5000, 300)
+	for i in 8:
+		var dir := Vector2.from_angle(TAU * i / 8.0)
+		o.setup(Obstacle.Kind.SAW, Vector2.ZERO, 34.0)
+		o.rotation = 0.3 * i
+		var d := 140.0
+		while d > 0.0:
+			o.position = frog.global_position + dir * d
+			if main._is_frog_hit():
+				break
+			d -= 0.5
+		_check(d > 34.0, "鋸齒從方向 %d 靠近應該會撞到" % i)
+		o.position = frog.global_position + dir * (d + 5.0)
+		_check(not main._is_frog_hit(), "鋸齒退開 5 像素就不該算撞到（方向 %d）" % i)
+		worst = maxf(worst, d)
+	print("  鋸齒撞到時離青蛙中心最遠 %.0f（舊判定固定 51）" % worst)
+	# 地刺：青蛙最低的那顆像素碰到刺尖才算
+	o.setup(Obstacle.Kind.SPIKE, Vector2(5000, 690), 200.0)
+	o.rotation = 0.0
+	var y := 300.0
+	while y < 690.0:
+		frog.global_position = Vector2(5000, y)
+		if main._is_frog_hit():
+			break
+		y += 0.5
+	_check(_lowest(frog) >= 490.0 and _lowest(frog) < 520.0, "青蛙腳碰到地刺尖就要算，實際最低點 %.0f" % _lowest(frog))
+	frog.global_position = Vector2(5000 + 130, 600)
+	_check(not main._is_frog_hit(), "青蛙在地刺旁邊不該算撞到")
+	# 荊棘：腳碰到刺就算，不用整隻陷進去
+	main.level.obstacles.erase(o)
 	o.queue_free()
+	y = 500.0
+	while y < 690.0:
+		frog.global_position = Vector2(5000, y)
+		if main._is_frog_hit():
+			break
+		y += 0.5
+	_check(_lowest(frog) >= 657.0 and _lowest(frog) < 690.0, "青蛙腳碰到荊棘就要算，實際最低點 %.0f" % _lowest(frog))
+	main.restart()
+
+
+func _lowest(frog: Node2D) -> float:
+	var low := -INF
+	for p in frog.outline_points():
+		low = maxf(low, p.y)
+	return low
 
 
 # ---- 機器人實際玩 ----

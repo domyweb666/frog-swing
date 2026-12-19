@@ -178,13 +178,28 @@ func _is_in_thorns() -> bool:
 	return frog.position.y + tuning.frog_radius * 0.5 > tuning.ground_y
 
 
+## 照畫面上的像素判定：眼睛、手腳、鋸齒尖、荊棘尖都算
 func _is_frog_hit() -> bool:
-	var r: float = tuning.frog_radius
-	if _is_in_thorns():
-		return true
+	var center: Vector2 = frog.global_position
+	var near: Array[Node2D] = []
 	for o in level.obstacles:
-		if o.hits(frog.global_position, r):
-			return true
+		if o.is_near(center, Frog.REACH):
+			near.append(o)
+	var by_thorns: bool = center.y + Frog.REACH > tuning.ground_y - backdrop.THORN_RISE
+	if near.is_empty() and not by_thorns:
+		return false
+	var touched := 0
+	for p in frog.outline_points():
+		var hit: bool = by_thorns and backdrop.thorn_covers(p)
+		if not hit:
+			for o in near:
+				if o.covers(p):
+					hit = true
+					break
+		if hit:
+			touched += 1
+			if touched >= tuning.hit_pixels:
+				return true
 	return false
 
 

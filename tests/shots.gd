@@ -55,6 +55,9 @@ func _ready() -> void:
 		await _tick()
 	if main.phase == Main.Phase.PLAYING:
 		main._game_over()
+	# 各個種子死掉的那一格停住拍下來，確認真的有碰到
+	for s in [11, 22, 33, 44, 55, 99]:
+		await _death_shot(s, frog)
 	await _wait(1.0)
 	await _shot("5-over")
 	get_tree().quit()
@@ -84,3 +87,27 @@ func _strip(shot_name: String, frog: Node2D) -> void:
 	for i in frames.size():
 		strip.blit_rect(frames[i], Rect2i(0, 0, 160, 160), Vector2i(i * 160, 0))
 	strip.save_png("res://shots/%s.png" % shot_name)
+
+
+func _death_shot(s: int, frog: Node2D) -> void:
+	main.level.seed_value = s
+	main.restart()
+	await _tick()
+	main._last_tap_frame = -1
+	main.handle_press()
+	main.fx.process_mode = Node.PROCESS_MODE_DISABLED
+	while main.phase == Main.Phase.PLAYING and main.elapsed < 30.0:
+		_bot_hold(frog)
+		await _tick()
+		if main._is_frog_hit():
+			break
+	main.process_mode = Node.PROCESS_MODE_DISABLED
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var at: Vector2 = get_viewport().get_screen_transform() * frog.get_global_transform_with_canvas().origin
+	var part := img.get_region(Rect2i(Vector2i(at) - Vector2i(110, 110), Vector2i(220, 220)))
+	part.resize(440, 440, Image.INTERPOLATE_NEAREST)
+	part.save_png("res://shots/7-hit-%d.png" % s)
+	main.process_mode = Node.PROCESS_MODE_INHERIT
+	main.fx.process_mode = Node.PROCESS_MODE_INHERIT

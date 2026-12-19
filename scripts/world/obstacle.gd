@@ -1,11 +1,12 @@
 extends Node2D
 ## 致命障礙物。SPIKE 是從地面長上來的地刺柱，SAW 是懸空的鋸齒。
-## 碰撞自己算（圓對矩形、圓對圓），不靠引擎的物理。
+## 碰撞照畫出來的像素算，不靠引擎的物理。
 
 enum Kind { SPIKE, SAW }
 
 const SPIKE_WIDTH := 70.0
 const PX := 3.0
+const PixelMask := preload("res://scripts/world/pixel_mask.gd")
 const SAW_ART := preload("res://assets/art/saw.png")
 const SPIKE_ART := preload("res://assets/art/spike.png")
 
@@ -43,20 +44,23 @@ func _physics_process(dt: float) -> void:
 	rotation += dt * 5.0
 
 
-## 圓（青蛙）有沒有碰到
-func hits(center: Vector2, radius: float) -> bool:
+## 青蛙有沒有可能碰到（先用距離粗篩，夠近才逐顆像素比）
+func is_near(center: Vector2, reach: float) -> bool:
 	if not visible:
 		return false
-	# 判定比畫面小一點，擦邊不算
-	var r := radius * 0.8
 	if kind == Kind.SAW:
-		return center.distance_to(global_position) < size * 0.9 + r
-	var half := SPIKE_WIDTH * 0.5 - 6.0
-	var top := global_position.y - size + 6.0
-	var nearest := Vector2(
-		clampf(center.x, global_position.x - half, global_position.x + half),
-		maxf(center.y, top))
-	return center.distance_to(nearest) < r
+		return center.distance_to(global_position) < size + reach
+	return absf(center.x - global_position.x) < SPIKE_WIDTH + reach and center.y > global_position.y - size - reach
+
+
+## 世界座標的這一點有沒有落在畫出來的障礙物上
+func covers(point: Vector2) -> bool:
+	var p := to_local(point)
+	if kind == Kind.SAW:
+		var at := (p + Vector2(size, size)) / (size * 2.0) * SAW_ART.get_size()
+		return PixelMask.solid(SAW_ART, floori(at.x), floori(at.y))
+	var row := mini(floori((p.y + size) / PX), SPIKE_ART.get_height() - 1)
+	return PixelMask.solid(SPIKE_ART, floori(p.x / PX + SPIKE_ART.get_width() * 0.5), row)
 
 
 func _draw() -> void:
