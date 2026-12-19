@@ -64,7 +64,7 @@ func show_ready(show_title: bool) -> void:
 	_panel.visible = false
 	_title.visible = show_title
 	_hint.visible = true
-	_hint.text = "點一下起跳\n飛行中點一下吐舌，擺盪中點一下放開"
+	_hint.text = "點一下起跳\n盪的時候點一下，換到下一個接點"
 	update_score(0.0, GameState.best_distance, 0.0)
 
 

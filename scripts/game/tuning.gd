@@ -3,6 +3,13 @@ extends Resource
 ## 在 Godot 裡點開 data/tuning.tres，右邊 Inspector 就能改，改完直接按 F5 試。
 ## 長度單位是像素（100 像素算 1 公尺），角度是度，時間是秒。
 
+@export_group("操作")
+## 開：點一下就放開舌頭，並自動朝最近的下一個接點再吐舌黏住。
+## 關：規格書原本的兩段式（飛行中點一下吐舌、擺盪中點一下放開）。
+@export var auto_regrab := true
+## 起跳後等青蛙快到最高點才自動吐第一次舌（往上的速度低於這個值才吐）
+@export var auto_first_grab_rise_speed := 150.0
+
 @export_group("飛行")
 ## 重力，越大掉得越快
 @export var gravity := 1800.0

@@ -8,6 +8,8 @@
 - 2026-12-20 多米回饋「上方也要有鋸齒，照滑過去的軌跡放」：level_generator.gd 的 _spawn_obstacles 改成照參考軌跡放（太晚放手的最高點放上方鋸齒、太早放手的落點放下方鋸齒），參數在 tuning 的「放鋸齒用的參考軌跡」。等多米再試玩。
 - 等多米試玩回饋三題：抓取直不直覺、擺盪自不自然、放開後速度夠不夠。說明在 docs/試玩說明.md。
 
+- 2026-12-20 多米回饋「手感怪，要點一下就好」：加 tuning.auto_regrab（預設開）。擺盪中點一下＝放開＋自動朝最近的下一個接點吐舌（frog.gd 的 _try_auto_grab、anchor_manager.find_nearest）；起跳後也會自動黏第一個。關掉就是規格書的兩段式。障礙物位置還沒照新操作重排，等多米確認操作後再做。自動試玩 43 項。
+
 ## 怎麼跑
 - Godot：E:\老虎機釣魚\tools\godot\Godot_v4.7.2-stable_win64(_console).exe
 - 遊戲：開始玩.bat；測試：跑自動試玩.bat；截圖：godot --path . res://tests/Shots.tscn（存到 shots/）

@@ -105,8 +105,8 @@ func _physics_process(dt: float) -> void:
 ## 現在點下去會抓到的接點，圈起來給玩家看
 func _update_highlight() -> void:
 	var target: Node2D = null
-	if frog.state == Frog.PlayerState.FLYING:
-		target = anchors.find_best(frog.global_position, frog.velocity, tuning)
+	if frog.state == Frog.PlayerState.FLYING or frog.state == Frog.PlayerState.SWINGING:
+		target = frog.next_target()
 	anchors.set_highlight(target)
 
 

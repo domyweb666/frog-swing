@@ -54,6 +54,29 @@ func set_highlight(target: Node2D) -> void:
 		a.highlighted = (a == target)
 
 
+## 自動換接點用：前方搆得到、角度合格的接點裡最近的一個；exclude 是剛放開的那個，不算。
+func find_nearest(from: Vector2, t: Resource, exclude: Node2D = null) -> Node2D:
+	var reach: float = minf(t.anchor_search_range, t.max_tongue_length)
+	var best: Node2D = null
+	var best_dist := INF
+	for a in active:
+		if not a.usable or a == exclude:
+			continue
+		var d: Vector2 = a.global_position - from
+		if d.x < t.anchor_min_forward:
+			continue
+		var dist := d.length()
+		if dist > reach or dist < t.min_tongue_length:
+			continue
+		var angle_up := rad_to_deg(atan2(-d.y, d.x))
+		if angle_up > t.anchor_search_angle_up or angle_up < -t.anchor_search_angle_down:
+			continue
+		if dist < best_dist:
+			best_dist = dist
+			best = a
+	return best
+
+
 ## 幫每個合格的接點打分數，回傳最高分的；沒有合格的回傳 null。
 ## 合格：在前方、在舌頭搆得到的範圍、角度在允許範圍內、還能抓。
 func find_best(from: Vector2, vel: Vector2, t: Resource) -> Node2D:

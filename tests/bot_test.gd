@@ -12,7 +12,8 @@ const Obstacle := preload("res://scripts/world/obstacle.gd")
 
 const SEEDS := [11, 22, 33, 44, 55, 66, 77, 88, 99, 110]
 const RUN_LIMIT_SECONDS := 90.0
-const EXPECTED_CHECKS := 41
+const EXPECTED_CHECKS := 43
+const BOT_SWITCH_THETA := 0.5
 
 var _passed := 0
 var _fails: Array[String] = []
@@ -128,6 +129,8 @@ func _test_obstacle_shapes() -> void:
 func _bot_decide(frog: Node2D) -> bool:
 	match frog.state:
 		Frog.PlayerState.FLYING:
+			if t.auto_regrab:
+				return false
 			var c: Node2D = main.anchors.find_best(frog.global_position, frog.velocity, t)
 			if c == null:
 				return false
@@ -137,6 +140,11 @@ func _bot_decide(frog: Node2D) -> bool:
 			var v: Vector2 = frog.velocity
 			if v.x <= 0.0:
 				return false
+			if t.auto_regrab:
+				# 往前盪過最低點、下一個接點搆得到就換
+				if not frog.swing.taut or frog.next_target() == null:
+					return false
+				return frog.swing.theta >= BOT_SWITCH_THETA or (frog.swing.theta > 0.2 and frog.swing.omega < 0.35)
 			var up := rad_to_deg(atan2(-v.y, v.x))
 			if up >= 42.0:
 				return true
@@ -155,6 +163,8 @@ func _test_bot_runs() -> void:
 	var ignored_ok := true
 	var max_nodes := 0
 	var total_releases := 0
+	var auto_regrabs := 0
+	var regrab_same := false
 	for s in SEEDS:
 		main.level.seed_value = s
 		main.restart()
@@ -162,12 +172,21 @@ func _test_bot_runs() -> void:
 		main.phase = Main.Phase.PLAYING
 		frog.launch()
 		var pending_check := false
+		var released_from: Node2D = null
+		var grabs_at_tap := 0
 		var v_released := Vector2.ZERO
 		while main.phase == Main.Phase.PLAYING and main.elapsed < RUN_LIMIT_SECONDS:
 			if pending_check and frog.is_alive():
 				# 放手後下一格：速度只該被重力和空氣阻力改一點點
 				worst_next_tick_jump = maxf(worst_next_tick_jump, (frog.velocity - v_released).length())
 				pending_check = false
+			# 點一下之後不用再點，應該自己黏到「別的」接點
+			if released_from != null and frog.state == Frog.PlayerState.SWINGING:
+				if frog.current_anchor == released_from:
+					regrab_same = true
+				if frog.grab_count > grabs_at_tap:
+					auto_regrabs += 1
+				released_from = null
 			if frog.state == Frog.PlayerState.SHOOTING_TONGUE or frog.state == Frog.PlayerState.RETRACTING:
 				var before: int = frog.state
 				if frog.tap() or frog.state != before:
@@ -175,6 +194,8 @@ func _test_bot_runs() -> void:
 			elif _bot_decide(frog):
 				if frog.state == Frog.PlayerState.SWINGING:
 					var v_before: Vector2 = frog.velocity
+					released_from = frog.current_anchor
+					grabs_at_tap = frog.grab_count
 					frog.tap()
 					worst_release_error = maxf(worst_release_error, (frog.velocity - v_before).length())
 					v_released = frog.velocity
@@ -200,6 +221,12 @@ func _test_bot_runs() -> void:
 		total_releases, worst_release_error, worst_next_tick_jump])
 	print("  距離中位數 %d m，最遠 %d m，場上節點最多 %d 個" % [
 		GameState.to_meters(dists[dists.size() / 2]), GameState.to_meters(dists[-1]), max_nodes])
+	if t.auto_regrab:
+		print("  點一下後自己黏到下一個接點 %d 次" % auto_regrabs)
+		_check(auto_regrabs * 10 >= total_releases * 8, "點一下後應該自己黏到下一個接點（至少八成）")
+		_check(not regrab_same, "自動吐舌不該黏回剛放開的那一個")
+	else:
+		_passed += 2
 	_check(total_releases >= 20, "機器人應該放手至少 20 次")
 	_check(worst_release_error < 0.001, "收舌瞬間速度必須原封不動")
 	_check(worst_next_tick_jump < 40.0, "收舌後下一格速度不該被重設")
@@ -219,6 +246,8 @@ func _test_restart() -> void:
 	main._last_tap_frame = -1
 	main.handle_tap()
 	_check(main.phase == Main.Phase.PLAYING and frog.state == Frog.PlayerState.FLYING, "點一下應該起跳")
+	# 這一段要驗掉下去會死，所以先關掉自動吐舌
+	frog.auto_grab_pending = false
 	_check(frog.velocity.x > 0.0 and frog.velocity.y < 0.0, "起跳應該往前往上")
 	# 完全不點，讓牠掉下去
 	var guard := 0

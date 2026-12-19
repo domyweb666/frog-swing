@@ -1,6 +1,8 @@
 extends Node2D
 ## 青蛙：狀態機＋自己算的物理（不靠引擎的剛體，手感才調得準）。
-## 點一下做什麼，看當下狀態：飛行中→吐舌，擺盪中→收舌，其他狀態不理。
+## 操作有兩種，由 tuning.auto_regrab 決定：
+## 開（預設）：擺盪中點一下 → 放開舌頭，之後自動朝最近的下一個接點吐舌黏住。
+## 關：飛行中點一下吐舌，擺盪中點一下收舌。
 
 signal grabbed(anchor: Node2D)
 signal released(velocity: Vector2)
@@ -26,6 +28,13 @@ var swing := SwingPhysics.new()
 var current_anchor: Node2D = null
 ## 成功抓住幾次
 var grab_count := 0
+## 正在等「有接點進到範圍就自動吐舌」
+var auto_grab_pending := false
+
+## 剛放開的接點，自動吐舌時不抓回去
+var _skip_anchor: Node2D = null
+## 起跳後第一次自動吐舌要等快到最高點
+var _wait_apex := false
 
 var _body_rot := 0.0
 var _spin := 0.0
@@ -40,6 +49,9 @@ func reset(pos: Vector2) -> void:
 	state = PlayerState.READY
 	current_anchor = null
 	grab_count = 0
+	auto_grab_pending = false
+	_skip_anchor = null
+	_wait_apex = false
 	_body_rot = 0.0
 	_spin = 0.0
 	_squash = 0.0
@@ -54,18 +66,53 @@ func launch() -> void:
 	velocity = Vector2(tuning.initial_forward_speed, -tuning.initial_jump_speed)
 	state = PlayerState.FLYING
 	_squash = 1.0
+	if tuning.auto_regrab:
+		auto_grab_pending = true
+		_wait_apex = true
 
 
 ## 玩家點了一下。回傳這一下有沒有被接受。
 func tap() -> bool:
 	match state:
 		PlayerState.FLYING:
+			if tuning.auto_regrab:
+				# 已經在等自動吐舌了，再點沒有作用
+				return false
 			_shoot()
 			return true
 		PlayerState.SWINGING:
+			var from := current_anchor
 			_release()
+			if tuning.auto_regrab:
+				auto_grab_pending = true
+				_skip_anchor = from
+				_wait_apex = false
 			return true
 	return false
+
+
+## 點下去（或自動吐舌）會抓到哪個接點，給畫面圈起來用
+func next_target() -> Node2D:
+	if anchor_manager == null:
+		return null
+	if tuning.auto_regrab:
+		var skip := current_anchor if state == PlayerState.SWINGING else _skip_anchor
+		return anchor_manager.find_nearest(global_position, tuning, skip)
+	if state == PlayerState.FLYING:
+		return anchor_manager.find_best(global_position, velocity, tuning)
+	return null
+
+
+func _try_auto_grab() -> void:
+	if _wait_apex and velocity.y < -tuning.auto_first_grab_rise_speed:
+		return
+	var target: Node2D = anchor_manager.find_nearest(global_position, tuning, _skip_anchor)
+	if target == null:
+		return
+	auto_grab_pending = false
+	tongue.shoot_at(target, tuning.max_tongue_length)
+	current_anchor = target
+	state = PlayerState.SHOOTING_TONGUE
 
 
 func die(knock := true) -> void:
@@ -74,6 +121,7 @@ func die(knock := true) -> void:
 	tongue.start_retract(global_position)
 	state = PlayerState.DEAD
 	current_anchor = null
+	auto_grab_pending = false
 	if knock:
 		velocity = Vector2(-120.0, -520.0)
 	_spin = 9.0
@@ -110,6 +158,8 @@ func _physics_process(dt: float) -> void:
 	match state:
 		PlayerState.FLYING:
 			_fly(dt)
+			if auto_grab_pending and anchor_manager != null:
+				_try_auto_grab()
 		PlayerState.SHOOTING_TONGUE:
 			_fly(dt)
 			_step_shooting(dt)
@@ -151,12 +201,16 @@ func _step_shooting(dt: float) -> void:
 			tongue.stick(current_anchor.global_position, global_position)
 			state = PlayerState.SWINGING
 			grab_count += 1
+			_skip_anchor = null
+			_wait_apex = false
 			_squash = 1.0
 			grabbed.emit(current_anchor)
 		Tongue.Result.MISSED:
 			tongue.start_retract(global_position)
 			current_anchor = null
 			state = PlayerState.RETRACTING
+			# 自動模式下沒黏到就繼續找
+			auto_grab_pending = tuning.auto_regrab
 			missed.emit()
 
 
