@@ -39,22 +39,11 @@ func _ready() -> void:
 	backdrop.tuning = tuning
 	backdrop.camera = camera
 	backdrop.platform_pos = PLATFORM_TOP
-	hud.mode_toggle_requested.connect(func() -> void: set_mode((current_mode() + 1) % 3))
 	_start = PLATFORM_TOP - Vector2(0.0, tuning.frog_radius)
 	restart()
 
 
 func restart() -> void:
-	match current_mode():
-		0:
-			hud.hint_text = "按住起跳\n按住就黏著，放手就吐掉，再按住黏下一個"
-			hud.mode_text = "操作：按住式\n點這裡換成兩段式"
-		1:
-			hud.hint_text = "點一下起跳\n掛著時點一下放開，飛的時候點一下黏下一個"
-			hud.mode_text = "操作：兩段式\n點這裡換成一段式"
-		2:
-			hud.hint_text = "點一下起跳\n舌頭盪到一半會自己放開，再點一下黏下一個"
-			hud.mode_text = "操作：一段式\n點這裡換成按住式"
 	phase = Phase.READY
 	distance = 0.0
 	elapsed = 0.0
@@ -68,7 +57,7 @@ func restart() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			handle_tap()
+			handle_press()
 		else:
 			handle_lift()
 	elif event is InputEventKey and not event.echo:
@@ -78,42 +67,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			key = event.keycode
 		if key in [KEY_SPACE, KEY_ENTER]:
 			if event.pressed:
-				handle_tap()
+				handle_press()
 			else:
 				handle_lift()
-		elif event.pressed:
-			if key in [KEY_1, KEY_KP_1, KEY_F1]:
-				set_mode(0)
-			elif key in [KEY_2, KEY_KP_2, KEY_F2]:
-				set_mode(1)
-			elif key in [KEY_3, KEY_KP_3, KEY_F3]:
-				set_mode(2)
-			elif key == KEY_TAB:
-				set_mode((current_mode() + 1) % 3)
 
 
-## 0 = 按住式，1 = 兩段式，2 = 一段式
-func current_mode() -> int:
-	if tuning.hold_mode:
-		return 0
-	return 1 if tuning.two_tap else 2
-
-
-## 試玩比較用：切換操作方式並重新開始。只改這次執行，不會存回 tuning.tres
-func set_mode(mode: int) -> void:
-	tuning.hold_mode = (mode == 0)
-	tuning.two_tap = (mode == 1)
-	restart()
-
-
-## 手指放開（只有按住式會用到）
+## 手指放開
 func handle_lift() -> void:
-	if phase == Phase.PLAYING and tuning.hold_mode:
+	if phase == Phase.PLAYING:
 		frog.lift()
 
 
-## 整個遊戲唯一的操作
-func handle_tap() -> void:
+## 手指按下
+func handle_press() -> void:
 	# 同一個畫面格只收一次
 	var frame := Engine.get_process_frames()
 	if frame == _last_tap_frame:
@@ -126,10 +92,7 @@ func handle_tap() -> void:
 			frog.launch()
 			hud.show_playing()
 		Phase.PLAYING:
-			if tuning.hold_mode:
-				frog.press()
-			else:
-				frog.tap()
+			frog.press()
 		Phase.GAME_OVER:
 			if _over_time >= RETRY_DELAY:
 				restart()

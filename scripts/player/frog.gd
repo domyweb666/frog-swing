@@ -1,15 +1,8 @@
 extends Node2D
 ## 青蛙：狀態機＋自己算的物理（不靠引擎的剛體，手感才調得準）。
-## 操作由 tuning 決定，預設（auto_regrab 開、auto_release 開）：
-## 按住式（hold_mode 開，預設）：press() 按下、lift() 放手。
-## - 按住 → 朝「下一個」接點吐舌黏住，按著就一直黏著盪。還搆不到就等進範圍再吐。
-## - 放手 → 舌頭放開，青蛙帶著當下的速度飛出去。還沒黏到就放手，這次取消。
-## 兩段式（hold_mode 關、two_tap 開）：
-## - 掛著時點一下 → 只放開舌頭。一直不點，盪到 auto_release_angle_two_tap 度也會自己放開。
-## - 飛的時候點一下 → 朝「下一個」接點吐舌黏住。還搆不到就先記著，一進範圍就吐。
-## 一段式（two_tap 關）：
-## - 掛著時點一下 → 放開並自己去黏下一個；舌頭盪到 auto_release_angle 度就自己放開。
-## auto_regrab 關掉就是規格書的兩段式：飛行中點一下吐舌，擺盪中點一下收舌。
+## 操作是「按住式」：
+## - 按住（press）→ 朝「下一個」接點吐舌黏住，按著就一直黏著盪。還搆不到就等進範圍再吐。
+## - 放手（lift）→ 舌頭放開，青蛙帶著當下的速度飛出去。還沒黏到就放手，這次取消。
 
 signal grabbed(anchor: Node2D)
 signal released(velocity: Vector2)
@@ -35,18 +28,13 @@ var swing := SwingPhysics.new()
 var current_anchor: Node2D = null
 ## 成功抓住幾次
 var grab_count := 0
-## 正在等「有接點進到範圍就自動吐舌」
+## 按著、正在等「下一個接點進到範圍就吐舌」
 var auto_grab_pending := false
 
 ## 按住式：手指現在是不是按著
 var holding := false
 ## 最後黏過的接點編號；下一個目標一定是編號比它大的
 var last_index := -1
-## 舌頭自己放開了幾次
-var auto_release_count := 0
-
-## 這次黏住多久了
-var _hold_time := 0.0
 ## 起跳後第一次自動吐舌要等快到最高點
 var _wait_apex := false
 
@@ -66,8 +54,6 @@ func reset(pos: Vector2) -> void:
 	auto_grab_pending = false
 	holding = false
 	last_index = -1
-	auto_release_count = 0
-	_hold_time = 0.0
 	_wait_apex = false
 	_body_rot = 0.0
 	_spin = 0.0
@@ -83,13 +69,12 @@ func launch() -> void:
 	velocity = Vector2(tuning.initial_forward_speed, -tuning.initial_jump_speed)
 	state = PlayerState.FLYING
 	_squash = 1.0
-	if tuning.auto_regrab:
-		auto_grab_pending = true
-		_wait_apex = true
+	auto_grab_pending = true
+	_wait_apex = true
 	holding = true
 
 
-## 按住式：手指按下。回傳有沒有被接受。
+## 手指按下。回傳有沒有被接受。
 func press() -> bool:
 	if state == PlayerState.DEAD or state == PlayerState.READY:
 		return false
@@ -102,7 +87,7 @@ func press() -> bool:
 	return false
 
 
-## 按住式：手指放開。掛著就放開舌頭；舌頭還在伸就收回來；還在等就取消。
+## 手指放開。掛著就放開舌頭；舌頭還在伸就收回來；還在等就取消。
 func lift() -> void:
 	holding = false
 	auto_grab_pending = false
@@ -115,38 +100,11 @@ func lift() -> void:
 			state = PlayerState.RETRACTING
 
 
-## 玩家點了一下。回傳這一下有沒有被接受。
-func tap() -> bool:
-	match state:
-		PlayerState.FLYING:
-			if not tuning.auto_regrab:
-				_shoot()
-				return true
-			if auto_grab_pending:
-				# 已經在等吐舌了，再點沒有作用
-				return false
-			auto_grab_pending = true
-			_wait_apex = false
-			return true
-		PlayerState.SWINGING:
-			_release()
-			# 一段式：放開後自己去黏下一個。兩段式：只放開，要再點才黏
-			if tuning.auto_regrab and not tuning.two_tap:
-				auto_grab_pending = true
-				_wait_apex = false
-			return true
-	return false
-
-
 ## 接下來要黏的接點（可能還搆不到），給畫面圈起來用
 func next_target() -> Node2D:
 	if anchor_manager == null:
 		return null
-	if tuning.auto_regrab:
-		return anchor_manager.find_next(global_position, last_index, tuning)
-	if state == PlayerState.FLYING:
-		return anchor_manager.find_best(global_position, velocity, tuning)
-	return null
+	return anchor_manager.find_next(global_position, last_index, tuning)
 
 
 ## 現在吐舌搆不搆得到這個接點
@@ -182,20 +140,6 @@ func is_alive() -> bool:
 	return state != PlayerState.DEAD
 
 
-func _shoot() -> void:
-	var target: Node2D = null
-	if anchor_manager != null:
-		target = anchor_manager.find_best(global_position, velocity, tuning)
-	if target != null:
-		tongue.shoot_at(target, tuning.max_tongue_length)
-		current_anchor = target
-	else:
-		var dir := Vector2.from_angle(-deg_to_rad(tuning.preferred_angle))
-		tongue.shoot_miss(dir, tuning.max_tongue_length * tuning.miss_length_ratio)
-		current_anchor = null
-	state = PlayerState.SHOOTING_TONGUE
-
-
 func _release() -> void:
 	# 速度原封不動帶走，這裡不准改 velocity
 	velocity = swing.get_velocity()
@@ -220,7 +164,6 @@ func _physics_process(dt: float) -> void:
 			position = swing.get_position()
 			velocity = swing.get_velocity()
 			tongue.step(dt, global_position, 0.0, 0.0)
-			_step_hold(dt)
 		PlayerState.RETRACTING:
 			_fly(dt)
 			if _step_tongue(dt) == Tongue.Result.RETRACTED:
@@ -232,28 +175,6 @@ func _physics_process(dt: float) -> void:
 			_step_tongue(dt)
 	_update_pose(dt)
 	queue_redraw()
-
-
-## 舌頭自己放開的角度
-func release_angle_deg() -> float:
-	return tuning.auto_release_angle_two_tap if tuning.two_tap else tuning.auto_release_angle
-
-
-## 黏住之後：往前盪到指定角度，或黏太久，舌頭就自己放開
-func _step_hold(dt: float) -> void:
-	_hold_time += dt
-	if tuning.hold_mode or not tuning.auto_release:
-		tongue.strain = 0.0
-		return
-	var limit := deg_to_rad(release_angle_deg())
-	var by_time: float = _hold_time / tuning.tongue_hold_time
-	var by_angle := 0.0
-	if swing.taut and swing.omega > 0.0:
-		by_angle = swing.theta / limit
-	tongue.strain = clampf(maxf(by_time, by_angle), 0.0, 1.0)
-	if by_angle >= 1.0 or by_time >= 1.0:
-		auto_release_count += 1
-		_release()
 
 
 func _fly(dt: float) -> void:
@@ -276,7 +197,6 @@ func _step_shooting(dt: float) -> void:
 			state = PlayerState.SWINGING
 			grab_count += 1
 			last_index = current_anchor.index
-			_hold_time = 0.0
 			_wait_apex = false
 			_squash = 1.0
 			grabbed.emit(current_anchor)
@@ -284,8 +204,8 @@ func _step_shooting(dt: float) -> void:
 			tongue.start_retract(global_position)
 			current_anchor = null
 			state = PlayerState.RETRACTING
-			# 自動模式下沒黏到就繼續找
-			auto_grab_pending = holding if tuning.hold_mode else tuning.auto_regrab
+			# 還按著就繼續找
+			auto_grab_pending = holding
 			missed.emit()
 
 

@@ -4,24 +4,7 @@ extends Resource
 ## 長度單位是像素（100 像素算 1 公尺），角度是度，時間是秒。
 
 @export_group("操作")
-## 開：點一下就放開舌頭，並自動朝最近的下一個接點再吐舌黏住。
-## 關：規格書原本的兩段式（飛行中點一下吐舌、擺盪中點一下放開）。
-@export var auto_regrab := true
-## 開（按住式，優先於下面兩種）：按住＝吐舌黏住下一個接點並一直黏著，放手＝舌頭放開。
-## 按住時還搆不到，會等進範圍再吐；還沒黏到就放手，這次就取消。
-@export var hold_mode := true
-## 開（兩段式）：掛著時點一下只放開舌頭，飛的時候再點一下才黏下一個。
-## 關（一段式）：掛著時點一下會放開並自己去黏下一個；舌頭在 auto_release_angle 就自己放開。
-@export var two_tap := true
-## 兩段式時，一直不點的話舌頭盪到幾度才自己放開（保險用，放晚一點）
-@export_range(5.0, 85.0) var auto_release_angle_two_tap := 70.0
-## 開：黏住後往前盪到 auto_release_angle 度，舌頭自己放開，要再點才會黏下一個
-@export var auto_release := true
-## 往前盪過最低點幾度時舌頭自己放開（45 度飛得最遠）
-@export_range(5.0, 85.0) var auto_release_angle := 45.0
-## 黏住最多撐幾秒（盪不到上面那個角度時用）
-@export var tongue_hold_time := 1.6
-## 起跳後等青蛙快到最高點才自動吐第一次舌（往上的速度低於這個值才吐）
+## 起跳後等青蛙快到最高點才吐第一次舌（往上的速度低於這個值才吐）
 @export var auto_first_grab_rise_speed := 150.0
 
 @export_group("飛行")
@@ -44,12 +27,9 @@ extends Resource
 ## 比這個還近的接點不抓（太近會原地打轉）
 @export var min_tongue_length := 90.0
 ## 伸舌速度
-@export var tongue_extension_speed := 5200.0
+@export var tongue_extension_speed := 12000.0
 ## 收舌速度
-@export var tongue_retraction_speed := 5200.0
-## 沒抓到時，舌頭伸到最長的幾成就收回
-@export var miss_length_ratio := 0.55
-
+@export var tongue_retraction_speed := 9000.0
 @export_group("擺盪")
 ## 擺盪阻尼，越大越快停下來
 @export var swing_damping := 0.05
@@ -61,20 +41,10 @@ extends Resource
 @export_group("找接點")
 ## 找接點的範圍（實際取這個和舌頭最長兩者較小的）
 @export var anchor_search_range := 430.0
-## 往上最多找到幾度
-@export var anchor_search_angle_up := 85.0
-## 往下最多找到幾度
+## 接點最多可以在青蛙斜上方幾度（90 是正上方）
+@export var anchor_search_angle_up := 88.0
+## 接點最多可以比青蛙低幾度
 @export var anchor_search_angle_down := 15.0
-## 接點至少要在青蛙前方多遠
-@export var anchor_min_forward := 10.0
-## 最喜歡的方向（前上方幾度）
-@export var preferred_angle := 50.0
-## 最喜歡的距離，佔搜尋範圍的幾成
-@export var preferred_distance_ratio := 0.6
-## 評分比重：距離、方向、和目前飛行方向的夾角
-@export var score_weight_distance := 1.0
-@export var score_weight_direction := 1.2
-@export var score_weight_velocity := 0.4
 
 @export_group("關卡")
 ## 地面危險區的高度（y 往下為正）
@@ -128,12 +98,12 @@ extends Resource
 ## 舌頭長度剛好時的長度，以及放開時的速度（用來估青蛙會飛過哪裡）
 @export var ref_rope_length := 220.0
 @export var ref_release_speed := 750.0
-## 放開得剛好的角度（兩段式用；一段式固定用 auto_release_angle）
+## 放開得剛好的角度（從正下方往前算）
 @export var ref_ideal_angle := 45.0
-## 兩段式：太晚放開的角度（剛開始、最難時），會衝得很高
+## 太晚放開的角度（剛開始、最難時），會衝得很高
 @export var ref_late_angle_easy := 70.0
 @export var ref_late_angle_hard := 62.0
-## 兩段式：太早放開的角度（剛開始、最難時），會飛得又平又低
+## 太早放開的角度（剛開始、最難時），會飛得又平又低
 @export var ref_early_angle_easy := 18.0
 @export var ref_early_angle_hard := 27.0
 ## 舌頭太短（太晚點）時的長度：剛開始、最難時。這樣會飛得比較高，上方鋸齒放在這條路線的最高點

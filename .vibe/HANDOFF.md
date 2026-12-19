@@ -44,3 +44,5 @@
 - 無頭模式下 Input.parse_input_event 的座標會被視窗縮放，要測點擊位置得開真視窗（tests/Shots.tscn 有測）。
 - context 已到 320K 以上，下一個大任務請開新會話從這份交接檔接續。
 - 2026-12-20 多米要「按住不放，放掉就吐掉，再按住」：加 tuning.hold_mode（預設開，優先於 two_tap）。frog.press()／lift()，game_manager.handle_tap／handle_lift；按住式不會自動放開。現在共三種操作，右上角鈕或鍵盤 1／2／3／Tab 切換（set_mode）。障礙物在按住式與兩段式共用「玩家決定放開時機」的擺法。自動試玩 48 項，三種都過。等多米選定一種後把其他的拿掉。
+- 2026-12-20 多米定案留按住式：兩段式、一段式、切換鈕、鍵盤 1／2／3 全部移除（tuning 的 hold_mode／two_tap／auto_regrab／auto_release 與 frog.tap()、find_best 都刪了；輸入只剩 game_manager.handle_press／handle_lift → frog.press()／lift()）。前面幾條講到三種模式的紀錄是歷史，程式裡已經沒有。
+- 同日：青蛙飛過接點後還能往回黏（anchor_manager.find_next 改成「落後超過舌頭長度才換下一個」，is_reachable 不再要求接點在前方）；舌頭伸出 12000、收回 9000。自動試玩 45 項。等多米試玩。

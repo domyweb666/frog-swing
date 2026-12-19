@@ -85,7 +85,7 @@ func _spawn_next() -> void:
 ## 障礙物不是亂放的。青蛙從 a 到 b 的路線是：掛在 a 下面盪 → 放開 → 飛一段 → 點一下黏住 b。
 ## 飛多高由兩件事決定：
 ## 1. 黏 a 時舌頭多長：短 → 放開的位置高 → 飛得高；長 → 飛得低。
-## 2. 什麼時候放開（只有兩段式玩家能決定）：太晚 → 往上衝很高；太早 → 又平又低。
+## 2. 什麼時候放手：太晚 → 往上衝很高；太早 → 又平又低。
 ## - 上方鋸齒：放在「舌頭太短」或「太晚放開」那條路線的最高點
 ## - 下方鋸齒：放在「舌頭太長」或「太早放開」那條路線上
 ## - 地刺：放在 b 的正下方，黏 b 的時候舌頭太長會掃到
@@ -99,7 +99,7 @@ func _spawn_obstacles(a: Vector2, b: Vector2, d: float) -> void:
 
 	if _rng.randf() < lerpf(tuning.saw_top_chance_easy, tuning.saw_top_chance_hard, d):
 		var p: Vector2
-		if _player_releases() and _rng.randf() < 0.5:
+		if _rng.randf() < 0.5:
 			var late := lerpf(tuning.ref_late_angle_easy, tuning.ref_late_angle_hard, d)
 			p = _flight_point(a, ref_rope, late, _apex_time(late))
 		else:
@@ -114,7 +114,7 @@ func _spawn_obstacles(a: Vector2, b: Vector2, d: float) -> void:
 
 	if _rng.randf() < lerpf(tuning.saw_low_chance_easy, tuning.saw_low_chance_hard, d):
 		var p: Vector2
-		if _player_releases() and _rng.randf() < 0.5:
+		if _rng.randf() < 0.5:
 			var early := lerpf(tuning.ref_early_angle_easy, tuning.ref_early_angle_hard, d)
 			p = _flight_point(a, ref_rope, early, 0.42)
 		else:
@@ -134,14 +134,9 @@ func _spawn_obstacles(a: Vector2, b: Vector2, d: float) -> void:
 			_place(Obstacle.Kind.SPIKE, Vector2(b.x + _rng.randf_range(-30.0, 30.0), tuning.ground_y), h)
 
 
-## 放開的時機是不是玩家自己決定（按住式、兩段式）
-func _player_releases() -> bool:
-	return tuning.hold_mode or tuning.two_tap
-
-
-## 放開得剛好的角度：兩段式是玩家自己放（用參考值），一段式是舌頭固定角度自己放
+## 放開得剛好的角度
 func _ideal_angle() -> float:
-	return tuning.ref_ideal_angle if _player_releases() else tuning.auto_release_angle
+	return tuning.ref_ideal_angle
 
 
 ## 在 angle_deg 放開後，飛到最高點要幾秒
