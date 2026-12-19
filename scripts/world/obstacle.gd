@@ -5,7 +5,9 @@ extends Node2D
 enum Kind { SPIKE, SAW }
 
 const SPIKE_WIDTH := 70.0
-const TOOTH := 22.0
+const PX := 3.0
+const SAW_ART := preload("res://assets/art/saw.png")
+const SPIKE_ART := preload("res://assets/art/spike.png")
 
 var kind: int = Kind.SPIKE
 ## SPIKE：柱子高度；SAW：半徑
@@ -58,26 +60,15 @@ func hits(center: Vector2, radius: float) -> bool:
 
 
 func _draw() -> void:
-	var steel := Color(0.78, 0.8, 0.86)
-	var steel_dark := Color(0.4, 0.42, 0.5)
-	var red := Color(0.9, 0.25, 0.25)
 	if kind == Kind.SAW:
-		var pts := PackedVector2Array()
-		var teeth := 12
-		for i in teeth * 2:
-			var rad := size if i % 2 == 0 else size * 0.72
-			pts.append(Vector2.from_angle(TAU * i / (teeth * 2)) * rad)
-		draw_colored_polygon(pts, steel)
-		draw_polyline(pts + PackedVector2Array([pts[0]]), steel_dark, 3.0)
-		draw_circle(Vector2.ZERO, size * 0.3, red)
+		var d := size * 2.0
+		draw_texture_rect(SAW_ART, Rect2(-size, -size, d, d), false)
 		return
-	var half := SPIKE_WIDTH * 0.5
-	var body_top := -size + TOOTH
-	draw_rect(Rect2(-half, body_top, SPIKE_WIDTH, size - TOOTH + 60.0), Color(0.45, 0.33, 0.25))
-	draw_rect(Rect2(-half, body_top, SPIKE_WIDTH, 10.0), red)
-	var n := 3
-	var w := SPIKE_WIDTH / n
-	for i in n:
-		var x0 := -half + i * w
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(x0, body_top), Vector2(x0 + w * 0.5, -size), Vector2(x0 + w, body_top)]), steel)
+	# 上半截照圖畫；柱子比圖高的部分，把最底一排往下拉長（直條紋，拉長看不出來）
+	var w := SPIKE_ART.get_width() * PX
+	var h := SPIKE_ART.get_height() * PX
+	var total := size + 60.0
+	var shown := minf(h, total)
+	draw_texture_rect_region(SPIKE_ART, Rect2(-w * 0.5, -size, w, shown), Rect2(0, 0, SPIKE_ART.get_width(), shown / PX))
+	if total > h:
+		draw_texture_rect_region(SPIKE_ART, Rect2(-w * 0.5, -size + h, w, total - h), Rect2(0, SPIKE_ART.get_height() - 1, SPIKE_ART.get_width(), 1))

@@ -1,8 +1,19 @@
 extends Node2D
-## 一個接點。節點的位置就是舌頭黏住的那一點。
-## 三種外觀（樹葉、樹枝、藤蔓）功能一樣，都是固定接點。
+## 一個接點。節點的位置就是舌頭黏住的那一點，上面一律有一朵黃花。
+## 三種外觀（樹葉、木頭、藤蔓）功能一樣，都是固定接點。
 
 enum Kind { LEAF, BRANCH, VINE }
+
+const PixelArt := preload("res://scripts/world/pixel_art.gd")
+const PX := PixelArt.PX
+const LEAF := preload("res://assets/art/anchor_leaf.png")
+const LOG := preload("res://assets/art/anchor_log.png")
+const VINE := preload("res://assets/art/vine.png")
+const FLOWER := preload("res://assets/art/flower.png")
+const RING_ON := preload("res://assets/art/ring_on.png")
+const RING_OFF := preload("res://assets/art/ring_off.png")
+## 藤蔓往上接到多高（世界座標），鏡頭跟上去也看不到頭
+const VINE_TOP := -1200.0
 
 var kind: int = Kind.LEAF
 ## 由左到右的編號
@@ -33,32 +44,25 @@ func setup(pos: Vector2, new_kind: int) -> void:
 
 
 func _draw() -> void:
-	var leaf := Color(0.3, 0.7, 0.3)
-	var leaf_dark := Color(0.18, 0.5, 0.22)
-	var wood := Color(0.55, 0.38, 0.22)
-	var wood_dark := Color(0.38, 0.25, 0.14)
 	match kind:
 		Kind.LEAF:
-			draw_line(Vector2(0, -70), Vector2(0, -8), leaf_dark, 5.0)
-			draw_set_transform(Vector2(0, -6), 0.0, Vector2(1.7, 0.8))
-			draw_circle(Vector2.ZERO, 24.0, leaf_dark)
-			draw_circle(Vector2.ZERO, 20.0, leaf)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_vine(0.0, -9.0)
+			PixelArt.draw_centered(self, LEAF, Vector2(0, -3))
 		Kind.BRANCH:
-			draw_line(Vector2(-70, -14), Vector2(62, -4), wood_dark, 20.0)
-			draw_line(Vector2(-70, -14), Vector2(60, -4), wood, 14.0)
-			draw_circle(Vector2(52, -22), 15.0, leaf_dark)
-			draw_circle(Vector2(52, -22), 12.0, leaf)
+			_vine(-48.0, -12.0)
+			_vine(48.0, -12.0)
+			PixelArt.draw_centered(self, LOG, Vector2(0, -3))
 		Kind.VINE:
-			draw_line(Vector2(0, -150), Vector2(0, -6), leaf_dark, 8.0)
-			draw_line(Vector2(0, -150), Vector2(0, -6), leaf, 4.0)
-			for i in 3:
-				draw_circle(Vector2(8 if i % 2 == 0 else -8, -40 - i * 36), 9.0, leaf)
-	# 抓取點
-	draw_circle(Vector2.ZERO, 13.0, Color(1, 1, 1, 0.95))
-	draw_circle(Vector2.ZERO, 9.0, Color(1.0, 0.75, 0.2))
+			_vine(0.0, 9.0)
+	PixelArt.draw_centered(self, FLOWER, Vector2.ZERO)
 	if highlighted:
-		if reachable:
-			draw_arc(Vector2.ZERO, 23.0, 0.0, TAU, 28, Color(1.0, 0.45, 0.62), 5.0, true)
-		else:
-			draw_arc(Vector2.ZERO, 21.0, 0.0, TAU, 28, Color(1.0, 1.0, 1.0, 0.7), 3.0, true)
+		PixelArt.draw_centered(self, RING_ON if reachable else RING_OFF, Vector2.ZERO)
+
+
+## 從 bottom 一路往上接藤蔓
+func _vine(x: float, bottom: float) -> void:
+	var h := VINE.get_height() * PX
+	var y := bottom
+	while position.y + y > VINE_TOP:
+		y -= h
+		PixelArt.draw(self, VINE, Vector2(x, y), Vector2(floor(VINE.get_width() * 0.5), 0.0))

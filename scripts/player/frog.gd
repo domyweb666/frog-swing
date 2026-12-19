@@ -13,9 +13,9 @@ enum PlayerState { READY, FLYING, SHOOTING_TONGUE, SWINGING, RETRACTING, DEAD }
 const SwingPhysics := preload("res://scripts/player/swing_physics.gd")
 const Tongue := preload("res://scripts/player/tongue_controller.gd")
 
-const BODY := Color(0.36, 0.78, 0.33)
-const BODY_DARK := Color(0.2, 0.55, 0.22)
-const BELLY := Color(0.8, 0.95, 0.6)
+const Sheet := preload("res://scripts/player/frog_sheet.gd")
+const Art := preload("res://assets/art/frog.png")
+const PX := 3.0
 
 @export var tuning: Resource
 
@@ -41,6 +41,14 @@ var _wait_apex := false
 var _body_rot := 0.0
 var _spin := 0.0
 var _squash := 0.0
+## 繞身體軸轉到哪、還剩多少圈沒轉完、前空翻還剩多少
+var _turn := 0.0
+var _turn_left := 0.0
+var _flip_left := 0.0
+## 腿往後拖（負）或往前甩（正）
+var _leg := 0.0
+var _time := 0.0
+var _cell := Vector2i.ZERO
 
 @onready var tongue: Node2D = $Tongue
 
@@ -58,6 +66,11 @@ func reset(pos: Vector2) -> void:
 	_body_rot = 0.0
 	_spin = 0.0
 	_squash = 0.0
+	_turn = deg_to_rad(tuning.turn_rest_angle)
+	_turn_left = 0.0
+	_flip_left = 0.0
+	_leg = 0.0
+	_pick_cell()
 	tongue.reset()
 	queue_redraw()
 
@@ -146,6 +159,7 @@ func _release() -> void:
 	tongue.start_retract(global_position)
 	current_anchor = null
 	state = PlayerState.RETRACTING
+	_start_tumble()
 	released.emit(velocity)
 
 
@@ -209,48 +223,78 @@ func _step_shooting(dt: float) -> void:
 			missed.emit()
 
 
+## 以下只管畫面，不碰物理。
+## 青蛙的圖是立體模型算出來的：_body_rot 是在畫面上轉，_turn 是繞著「屁股到頭」那條軸轉，轉到正面就看到肚皮。
 func _update_pose(dt: float) -> void:
 	_squash = maxf(_squash - dt * 5.0, 0.0)
-	var target := _body_rot
+	_time += dt
+	# 翻到一半就黏住下一個，要趕快轉正，嘴巴才對得上舌頭
+	var settle: float = tuning.turn_settle_speed * (3.5 if state == PlayerState.SWINGING else 1.0)
+	_turn_left *= exp(-settle * dt)
+	_flip_left *= exp(-settle * dt)
+	var turn := deg_to_rad(tuning.turn_rest_angle)
+	var target := 0.0
+	var rate := 9.0
 	match state:
 		PlayerState.SWINGING:
-			# 頭頂朝向接點
+			# 頭頂朝向接點；往前盪時轉向鏡頭，往後盪時轉側面
 			target = (swing.anchor - global_position).angle() + PI * 0.5
+			turn += sin(swing.theta) * deg_to_rad(tuning.turn_swing_angle)
+			rate = 16.0
+			var drag := clampf(swing.omega * tuning.leg_drag, -2.0, 2.0)
+			_leg = lerpf(_leg, drag, 1.0 - exp(-10.0 * dt))
 		PlayerState.FLYING, PlayerState.SHOOTING_TONGUE, PlayerState.RETRACTING:
-			target = clampf(velocity.y / 1400.0, -0.7, 0.7)
+			# 往上飛時頭朝斜上，往下掉時頭朝下
+			target = remap(clampf(velocity.y, -700.0, 700.0), -700.0, 700.0, 0.45, 1.5)
+			_leg = 0.0
 		PlayerState.READY:
-			target = 0.0
+			rate = 60.0
 		PlayerState.DEAD:
-			return
-	_body_rot = lerp_angle(_body_rot, target, 1.0 - exp(-14.0 * dt))
+			turn = _turn + _spin * 0.8 * dt
+			target = _body_rot
+	_turn = lerp_angle(_turn, turn, 1.0 - exp(-8.0 * dt)) if state != PlayerState.DEAD else turn
+	_body_rot = lerp_angle(_body_rot, target, 1.0 - exp(-rate * dt))
+	_pick_cell()
+
+
+## 放開得越快翻得越兇：夠快就整個人轉一圈，很快就轉兩圈；往上衝得猛再加一個前空翻
+func _start_tumble() -> void:
+	var speed := velocity.length()
+	if speed > tuning.turn_speed_one:
+		_turn_left -= TAU
+	if speed > tuning.turn_speed_two:
+		_turn_left -= TAU
+	if velocity.y < -tuning.flip_rise_speed:
+		_flip_left -= TAU
+
+
+## 依現在的姿勢和角度挑一格圖，順便告訴舌頭嘴巴在哪
+func _pick_cell() -> void:
+	var angle := _turn + _turn_left
+	var col := posmod(roundi(angle / TAU * Sheet.TURNS), Sheet.TURNS)
+	var row := Sheet.ROW_FLIGHT
+	match state:
+		PlayerState.READY:
+			row = Sheet.ROW_READY
+			# 每 2.6 秒眨一次眼，其他時間慢慢呼吸
+			col = 2 if fmod(_time, 2.6) > 2.48 else int(fmod(_time, 1.0) * 2.0)
+		PlayerState.SWINGING:
+			row = Sheet.ROW_SWING + clampi(roundi(_leg) + 2, 0, Sheet.SWING_STEPS - 1)
+		PlayerState.DEAD:
+			row = Sheet.ROW_DEAD
+		_:
+			var t := clampf(inverse_lerp(-350.0, 450.0, velocity.y), 0.0, 1.0)
+			row = Sheet.ROW_FLIGHT + roundi(t * (Sheet.FLIGHT_STEPS - 1))
+	_cell = Vector2i(col, row)
+	tongue.mouth_offset = (Sheet.MOUTH[row][col] * PX).rotated(_body_rot + _flip_left)
+	# 嘴巴轉到背面時，舌頭要被身體擋住
+	tongue.show_behind_parent = sin(angle) < -0.15
 
 
 func _draw() -> void:
-	var r: float = tuning.frog_radius
-	var stretch := 1.0 + 0.18 * _squash
-	draw_set_transform(Vector2.ZERO, _body_rot, Vector2(1.0 / stretch, stretch))
-	# 後腿
-	draw_circle(Vector2(-r * 0.75, r * 0.55), r * 0.42, BODY_DARK)
-	draw_circle(Vector2(r * 0.55, r * 0.7), r * 0.36, BODY_DARK)
-	# 身體
-	draw_circle(Vector2.ZERO, r + 2.5, BODY_DARK)
-	draw_circle(Vector2.ZERO, r, BODY)
-	draw_circle(Vector2(r * 0.12, r * 0.3), r * 0.62, BELLY)
-	# 眼睛
-	for ex in [-0.35, 0.5]:
-		var c := Vector2(r * ex, -r * 0.72)
-		draw_circle(c, r * 0.4, BODY_DARK)
-		draw_circle(c, r * 0.33, Color.WHITE)
-		if state == PlayerState.DEAD:
-			var s := r * 0.18
-			draw_line(c + Vector2(-s, -s), c + Vector2(s, s), Color.BLACK, 3.0)
-			draw_line(c + Vector2(-s, s), c + Vector2(s, -s), Color.BLACK, 3.0)
-		else:
-			var big := 0.2 if state == PlayerState.SWINGING else 0.16
-			draw_circle(c + Vector2(r * 0.09, 0), r * big, Color.BLACK)
-	# 嘴
-	if state == PlayerState.SHOOTING_TONGUE or state == PlayerState.SWINGING:
-		draw_circle(Vector2(r * 0.45, -r * 0.1), r * 0.2, Color(0.5, 0.1, 0.2))
-	else:
-		draw_arc(Vector2(r * 0.3, -r * 0.15), r * 0.35, 0.2, 1.6, 8, BODY_DARK, 2.5)
+	var stretch := 1.0 + 0.14 * _squash
+	var half := Sheet.CELL * PX * 0.5
+	draw_set_transform(Vector2.ZERO, _body_rot + _flip_left, Vector2(1.0 / stretch, stretch))
+	draw_texture_rect_region(Art, Rect2(-half, -half, half * 2.0, half * 2.0),
+		Rect2(Vector2(_cell * Sheet.CELL), Vector2(Sheet.CELL, Sheet.CELL)))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

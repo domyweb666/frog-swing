@@ -38,6 +38,22 @@ extends Resource
 ## 往前盪時青蛙自己出的力。0 是純擺錘；太小會越盪越沒力
 @export var swing_pump_accel := 500.0
 
+@export_group("翻身（只影響畫面）")
+## 平常身體朝鏡頭轉幾度。0 是正側面，90 是肚子正對鏡頭
+@export var turn_rest_angle := 35.0
+## 盪到前後兩端時多轉幾度
+@export var turn_swing_angle := 40.0
+## 放開時速度超過這個，整個人轉一圈（看得到肚皮和背）
+@export var turn_speed_one := 650.0
+## 超過這個就轉兩圈
+@export var turn_speed_two := 900.0
+## 往上的速度超過這個，再加一個前空翻
+@export var flip_rise_speed := 560.0
+## 翻身收得多快，越大越快轉完
+@export var turn_settle_speed := 4.0
+## 盪的時候腿被甩開的程度
+@export var leg_drag := -0.6
+
 @export_group("找接點")
 ## 找接點的範圍（實際取這個和舌頭最長兩者較小的）
 @export var anchor_search_range := 430.0

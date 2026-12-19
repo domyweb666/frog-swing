@@ -33,6 +33,8 @@ func _ready() -> void:
 	var swing_shot := false
 	var fly_shot := false
 	var far_shot := false
+	var was_swinging := false
+	var strips := 0
 	while main.phase == Main.Phase.PLAYING and main.elapsed < 40.0:
 		_bot_hold(frog)
 		if not swing_shot and frog.state == Frog.PlayerState.SWINGING and frog.grab_count == 2 and absf(frog.swing.theta) < 0.3:
@@ -44,6 +46,12 @@ func _ready() -> void:
 		if not far_shot and main.distance > 3000.0 and frog.state == Frog.PlayerState.FLYING:
 			far_shot = true
 			await _shot("4-far")
+		# 放開後連拍，看翻身的過程
+		var swinging: bool = frog.state == Frog.PlayerState.SWINGING
+		if was_swinging and not swinging and strips < 4 and frog.grab_count >= 4:
+			strips += 1
+			await _strip("6-tumble%d" % strips, frog)
+		was_swinging = swinging
 		await _tick()
 	if main.phase == Main.Phase.PLAYING:
 		main._game_over()
@@ -59,3 +67,20 @@ func _wait(seconds: float) -> void:
 func _shot(shot_name: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % shot_name)
+
+
+## 每隔兩個畫面格截一次青蛙附近，拼成一長條
+func _strip(shot_name: String, frog: Node2D) -> void:
+	print("%s speed=%d vy=%d" % [shot_name, frog.velocity.length(), frog.velocity.y])
+	var frames: Array[Image] = []
+	for i in 12:
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		var at: Vector2 = get_viewport().get_screen_transform() * frog.get_global_transform_with_canvas().origin
+		frames.append(img.get_region(Rect2i(Vector2i(at) - Vector2i(80, 80), Vector2i(160, 160))))
+		for k in 2:
+			await get_tree().process_frame
+	var strip := Image.create(160 * frames.size(), 160, false, frames[0].get_format())
+	for i in frames.size():
+		strip.blit_rect(frames[i], Rect2i(0, 0, 160, 160), Vector2i(i * 160, 0))
+	strip.save_png("res://shots/%s.png" % shot_name)

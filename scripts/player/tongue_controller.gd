@@ -5,13 +5,18 @@ extends Node2D
 enum Mode { IDLE, EXTENDING, STUCK, RETRACTING }
 enum Result { NONE, REACHED, MISSED, RETRACTED }
 
-const COLOR := Color(1.0, 0.45, 0.62)
-const COLOR_DARK := Color(0.85, 0.28, 0.45)
+const PX := 3.0
+const COLOR := Color("f7668f")
+const COLOR_LIGHT := Color("ffa3bd")
+const COLOR_OUTLINE := Color("543847")
 
 var mode: int = Mode.IDLE
 var length := 0.0
 ## 舌尖的世界座標
 var tip := Vector2.ZERO
+
+## 嘴巴在青蛙身上的位置，只影響畫面，長度還是從青蛙中心算
+var mouth_offset := Vector2.ZERO
 
 var _target: Node2D = null
 var _dir := Vector2.RIGHT
@@ -97,18 +102,38 @@ func step(dt: float, mouth: Vector2, extend_speed: float, retract_speed: float) 
 func _draw() -> void:
 	if mode == Mode.IDLE or length < 2.0:
 		return
+	# 從嘴巴畫到舌尖，一塊一塊的方格，跟其他像素圖同樣粗細
+	var start := mouth_offset
 	var end := to_local(tip)
-	var points := PackedVector2Array()
-	var normal := end.normalized().orthogonal()
-	var steps := 12
-	for i in steps + 1:
-		var t := float(i) / steps
-		var p := end * t
+	var span := end - start
+	var count := int(maxf(absf(span.x), absf(span.y)) / PX)
+	if count < 1:
+		return
+	var normal := span.normalized().orthogonal()
+	var cells := PackedVector2Array()
+	for i in count + 1:
+		var t := float(i) / count
+		var p := start + span * t
 		if mode == Mode.RETRACTING:
 			# 收回時甩一下
-			p += normal * sin(t * TAU * 1.5 + _wobble * 9.0) * 10.0 * _wobble * sin(t * PI)
-		points.append(p)
-	draw_polyline(points, COLOR_DARK, 11.0, true)
-	draw_polyline(points, COLOR, 7.0, true)
-	draw_circle(end, 8.0, COLOR_DARK)
-	draw_circle(end, 5.5, COLOR)
+			p += normal * sin(t * TAU * 1.5 + _wobble * 9.0) * 12.0 * _wobble * sin(t * PI)
+		cells.append((p / PX).round() * PX)
+	_blocks(cells, 5.0, COLOR_OUTLINE)
+	_tip((end / PX).round() * PX, 7.0, COLOR_OUTLINE)
+	_blocks(cells, 3.0, COLOR)
+	_tip((end / PX).round() * PX, 5.0, COLOR)
+	_blocks(cells, 1.0, COLOR_LIGHT)
+
+
+func _blocks(cells: PackedVector2Array, width: float, color: Color) -> void:
+	var s := width * PX
+	for c in cells:
+		draw_rect(Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), color)
+
+
+## 舌尖比較肥，四個角削掉
+func _tip(c: Vector2, width: float, color: Color) -> void:
+	var s := width * PX
+	var thin := s - 2.0 * PX
+	draw_rect(Rect2(c - Vector2(s, thin) * 0.5, Vector2(s, thin)), color)
+	draw_rect(Rect2(c - Vector2(thin, s) * 0.5, Vector2(thin, s)), color)

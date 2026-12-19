@@ -8,6 +8,10 @@ enum Phase { READY, PLAYING, GAME_OVER }
 const PLATFORM_TOP := Vector2(0.0, 520.0)
 ## 結束後過多久才收「再來一次」的點擊，避免手滑
 const RETRY_DELAY := 0.6
+## 破紀錄的音效晚一點放，才不會和死掉的聲音疊在一起
+const RECORD_SOUND_DELAY := 0.35
+## 每飛過幾公尺提示一聲
+const MILESTONE_METERS := 50
 const Frog := preload("res://scripts/player/frog.gd")
 
 @export var tuning: Resource
@@ -20,6 +24,11 @@ var elapsed := 0.0
 var _start := Vector2.ZERO
 var _over_time := 0.0
 var _last_tap_frame := -1
+var _is_new_record := false
+## 已經提示過第幾個 50 公尺
+var _milestone := 0
+## 上一格看到的青蛙狀態，用來抓出吐舌那一刻
+var _seen_state: int = Frog.PlayerState.READY
 
 @onready var frog: Node2D = $Frog
 @onready var anchors: Node2D = $Anchors
@@ -27,6 +36,7 @@ var _last_tap_frame := -1
 @onready var camera: Camera2D = $Camera
 @onready var backdrop: Node2D = $Backdrop
 @onready var hud: CanvasLayer = $HUD
+@onready var fx: Node2D = $Fx
 
 
 func _ready() -> void:
@@ -39,6 +49,10 @@ func _ready() -> void:
 	backdrop.tuning = tuning
 	backdrop.camera = camera
 	backdrop.platform_pos = PLATFORM_TOP
+	fx.frog = frog
+	fx.camera = camera
+	frog.grabbed.connect(_on_frog_grabbed)
+	frog.released.connect(_on_frog_released)
 	_start = PLATFORM_TOP - Vector2(0.0, tuning.frog_radius)
 	restart()
 
@@ -51,6 +65,10 @@ func restart() -> void:
 	level.reset(_start)
 	level.update(_start.x)
 	camera.snap()
+	fx.clear()
+	_is_new_record = false
+	_milestone = 0
+	_seen_state = frog.state
 	hud.show_ready(not GameState.title_shown)
 
 
@@ -90,12 +108,15 @@ func handle_press() -> void:
 			GameState.title_shown = true
 			phase = Phase.PLAYING
 			frog.launch()
+			Sfx.play("jump")
+			fx.jump_dust(PLATFORM_TOP)
 			hud.show_playing()
 		Phase.PLAYING:
 			frog.press()
 		Phase.GAME_OVER:
 			if _over_time >= RETRY_DELAY:
 				restart()
+				Sfx.play("retry")
 
 
 func _physics_process(dt: float) -> void:
@@ -105,15 +126,44 @@ func _physics_process(dt: float) -> void:
 			distance = maxf(distance, frog.position.x - _start.x)
 			level.update(frog.position.x, frog.current_anchor)
 			_update_highlight()
+			_check_tongue_sound()
 			if _is_frog_hit():
 				_game_over()
 			else:
 				hud.update_score(distance, maxf(GameState.best_distance, distance), elapsed)
+				_check_milestone()
 		Phase.GAME_OVER:
 			var before := _over_time
 			_over_time += dt
+			if _is_new_record and before < RECORD_SOUND_DELAY and _over_time >= RECORD_SOUND_DELAY:
+				Sfx.play("record")
 			if before < RETRY_DELAY and _over_time >= RETRY_DELAY:
 				hud.show_retry_hint()
+
+
+func _on_frog_grabbed(anchor: Node2D) -> void:
+	Sfx.play("stick")
+	fx.stick(anchor.global_position)
+
+
+func _on_frog_released(velocity: Vector2) -> void:
+	Sfx.play("release")
+	fx.release_puff(frog.global_position, velocity)
+
+
+func _check_tongue_sound() -> void:
+	if frog.state == _seen_state:
+		return
+	_seen_state = frog.state
+	if _seen_state == Frog.PlayerState.SHOOTING_TONGUE:
+		Sfx.play("tongue")
+
+
+func _check_milestone() -> void:
+	var reached: int = GameState.to_meters(distance) / MILESTONE_METERS
+	if reached > _milestone:
+		_milestone = reached
+		Sfx.play("milestone")
 
 
 ## 現在點下去會抓到的接點，圈起來給玩家看
@@ -124,9 +174,13 @@ func _update_highlight() -> void:
 	anchors.set_highlight(target, frog.can_reach(target))
 
 
+func _is_in_thorns() -> bool:
+	return frog.position.y + tuning.frog_radius * 0.5 > tuning.ground_y
+
+
 func _is_frog_hit() -> bool:
 	var r: float = tuning.frog_radius
-	if frog.position.y + r * 0.5 > tuning.ground_y:
+	if _is_in_thorns():
 		return true
 	for o in level.obstacles:
 		if o.hits(frog.global_position, r):
@@ -137,8 +191,11 @@ func _is_frog_hit() -> bool:
 func _game_over() -> void:
 	phase = Phase.GAME_OVER
 	_over_time = 0.0
+	Sfx.play("thorns" if _is_in_thorns() else "hit")
+	fx.death(frog.global_position)
 	frog.die()
 	anchors.set_highlight(null)
 	var is_new: bool = GameState.submit(distance)
+	_is_new_record = is_new
 	hud.update_score(distance, GameState.best_distance, elapsed)
 	hud.show_game_over(distance, GameState.best_distance, is_new, elapsed)
