@@ -31,3 +31,4 @@
 1. 照多米的手感回饋調 tuning。
 2. 手感確認後 Phase 4：青蛙與森林美術、音效、特效、視差背景。
 3. iOS 匯出（要 Mac 或 CI，動工前先問）。
+- 這台雙擊 .bat 時 cmd 用 cp950 讀檔，.bat 裡有中文路徑就要存成 cp950（用 UTF-8 會找不到 Godot、視窗一閃就關）。.gitattributes 已設 *.bat -text。
