@@ -1,0 +1,291 @@
+extends Node
+## 自動試玩：機器人自己玩，順便檢查規格書的驗收項目。
+## 執行：godot --headless --path . res://tests/BotTest.tscn
+## 全過會印「全部通過」並以 0 結束；有任何一項不過以 1 結束。
+
+const MainScene := preload("res://scenes/main/Main.tscn")
+const Main := preload("res://scripts/game/game_manager.gd")
+const Frog := preload("res://scripts/player/frog.gd")
+const SwingPhysics := preload("res://scripts/player/swing_physics.gd")
+const ObstacleScene := preload("res://scenes/obstacles/Spike.tscn")
+const Obstacle := preload("res://scripts/world/obstacle.gd")
+
+const SEEDS := [11, 22, 33, 44, 55, 66, 77, 88, 99, 110]
+const RUN_LIMIT_SECONDS := 90.0
+
+var _passed := 0
+var _fails: Array[String] = []
+var main: Node2D
+var t: Resource
+
+
+func _ready() -> void:
+	GameState.persist = false
+	# 加速 20 倍跑：每格還是 1/120 秒，只是一秒跑 20 倍的格數
+	Engine.physics_ticks_per_second = 120 * 20
+	Engine.time_scale = 20.0
+	Engine.max_physics_steps_per_frame = 400
+	main = MainScene.instantiate()
+	add_child(main)
+	t = main.tuning
+	await get_tree().physics_frame
+	_test_pendulum()
+	_test_attach()
+	_test_obstacle_shapes()
+	await _test_bot_runs()
+	await _test_restart()
+	await _test_soak()
+	print("")
+	print("通過 %d 項，沒過 %d 項" % [_passed, _fails.size()])
+	for f in _fails:
+		print("  沒過：", f)
+	if _fails.is_empty():
+		print("全部通過")
+	get_tree().quit(0 if _fails.is_empty() else 1)
+
+
+func _check(ok: bool, what: String) -> void:
+	if ok:
+		_passed += 1
+	else:
+		_fails.append(what)
+		print("  ✗ ", what)
+
+
+func _tick() -> void:
+	await get_tree().physics_frame
+
+
+# ---- 擺錘：能量守恆、低點快高點慢 ----
+func _test_pendulum() -> void:
+	print("[擺錘物理]")
+	var s := SwingPhysics.new()
+	s.attach(Vector2.ZERO, Vector2(-200, 150), Vector2(180, 240), 0.0)
+	var g: float = t.gravity
+	var e0 := s.energy(g)
+	var speed_low := 0.0
+	var speed_high := INF
+	var max_drift := 0.0
+	var max_len_err := 0.0
+	for i in 120 * 6:
+		s.step(1.0 / 120.0, g, 0.0, 0.0, 99999.0)
+		var sp := s.get_velocity().length()
+		if absf(s.theta) < 0.05:
+			speed_low = maxf(speed_low, sp)
+		speed_high = minf(speed_high, sp)
+		max_drift = maxf(max_drift, absf(s.energy(g) - e0))
+		max_len_err = maxf(max_len_err, absf(s.get_position().length() - s.length))
+	_check(s.taut, "這個測試裡繩子應該全程繃緊")
+	var scale := 0.5 * speed_low * speed_low
+	print("  最低點速度 %.0f，最慢時 %.0f，能量飄移 %.2f%%" % [speed_low, speed_high, 100.0 * max_drift / scale])
+	_check(speed_low > speed_high + 50.0, "擺盪最低點應該比最高點快")
+	_check(max_drift / scale < 0.02, "無阻尼時能量飄移應小於 2%")
+	_check(max_len_err < 0.01, "繩長應該固定不變")
+
+
+func _test_attach() -> void:
+	print("[抓住瞬間]")
+	var s := SwingPhysics.new()
+	var v := Vector2(100, 400)
+	s.attach(Vector2(200, -200), Vector2.ZERO, v, 1.0)
+	_check(absf(s.get_velocity().length() - v.length()) < 0.5, "保留比例 1 時速度大小應該全留")
+	s.attach(Vector2(200, -200), Vector2.ZERO, v, 0.0)
+	var tangential := absf(v.dot(s.tangent()))
+	_check(absf(s.get_velocity().length() - tangential) < 0.5, "保留比例 0 時只留切線速度")
+	_check(s.get_position().distance_to(Vector2.ZERO) < 0.01, "抓住時位置不該跳動")
+	# 朝支點飛過去：繩子是鬆的，速度不該被動到；飛過頭到繩長才繃緊
+	var toward := Vector2(500, -100)
+	s.attach(Vector2(200, 0), Vector2.ZERO, toward, 0.85)
+	_check(not s.taut and s.get_velocity() == toward, "朝接點飛時繩子是鬆的，速度原封不動")
+	var far := 0.0
+	for i in 240:
+		s.step(1.0 / 120.0, 1800.0, 0.0, 0.0, 99999.0)
+		far = maxf(far, s.get_position().distance_to(s.anchor))
+	_check(s.taut, "飛到繩長後應該繃緊")
+	_check(far < s.length + 6.0, "青蛙不該離接點超過繩長")
+
+
+func _test_obstacle_shapes() -> void:
+	print("[障礙物碰撞]")
+	var o: Node2D = ObstacleScene.instantiate()
+	add_child(o)
+	o.setup(Obstacle.Kind.SPIKE, Vector2(0, 690), 100.0)
+	_check(o.hits(Vector2(0, 600), 26.0), "青蛙壓在地刺頂端應該算撞到")
+	_check(not o.hits(Vector2(0, 540), 26.0), "青蛙在地刺上方有空隙不該算撞到")
+	_check(not o.hits(Vector2(120, 650), 26.0), "青蛙在地刺旁邊不該算撞到")
+	o.setup(Obstacle.Kind.SAW, Vector2(0, 300), 34.0)
+	_check(o.hits(Vector2(30, 300), 26.0), "青蛙碰到鋸齒應該算撞到")
+	_check(not o.hits(Vector2(90, 300), 26.0), "青蛙離鋸齒夠遠不該算撞到")
+	o.queue_free()
+
+
+# ---- 機器人實際玩 ----
+func _bot_decide(frog: Node2D) -> bool:
+	match frog.state:
+		Frog.PlayerState.FLYING:
+			var c: Node2D = main.anchors.find_best(frog.global_position, frog.velocity, t)
+			if c == null:
+				return false
+			var d: Vector2 = c.global_position - frog.global_position
+			return (frog.velocity.y > -150.0 and d.x > 60.0) or frog.position.y > 470.0
+		Frog.PlayerState.SWINGING:
+			var v: Vector2 = frog.velocity
+			if v.x <= 0.0:
+				return false
+			var up := rad_to_deg(atan2(-v.y, v.x))
+			if up >= 42.0:
+				return true
+			# 盪不高就在最前面放手
+			return frog.swing.theta > 0.25 and frog.swing.omega < 0.35
+	return false
+
+
+func _test_bot_runs() -> void:
+	print("[機器人試玩 %d 局]" % SEEDS.size())
+	var frog: Node2D = main.frog
+	var grabs: Array[int] = []
+	var dists: Array[float] = []
+	var worst_release_error := 0.0
+	var worst_next_tick_jump := 0.0
+	var ignored_ok := true
+	var max_nodes := 0
+	var total_releases := 0
+	for s in SEEDS:
+		main.level.seed_value = s
+		main.restart()
+		await _tick()
+		main.phase = Main.Phase.PLAYING
+		frog.launch()
+		var pending_check := false
+		var v_released := Vector2.ZERO
+		while main.phase == Main.Phase.PLAYING and main.elapsed < RUN_LIMIT_SECONDS:
+			if pending_check and frog.is_alive():
+				# 放手後下一格：速度只該被重力和空氣阻力改一點點
+				worst_next_tick_jump = maxf(worst_next_tick_jump, (frog.velocity - v_released).length())
+				pending_check = false
+			if frog.state == Frog.PlayerState.SHOOTING_TONGUE or frog.state == Frog.PlayerState.RETRACTING:
+				var before: int = frog.state
+				if frog.tap() or frog.state != before:
+					ignored_ok = false
+			elif _bot_decide(frog):
+				if frog.state == Frog.PlayerState.SWINGING:
+					var v_before: Vector2 = frog.velocity
+					frog.tap()
+					worst_release_error = maxf(worst_release_error, (frog.velocity - v_before).length())
+					v_released = frog.velocity
+					pending_check = true
+					total_releases += 1
+				else:
+					frog.tap()
+			max_nodes = maxi(max_nodes, main.anchors.get_child_count() + main.level.get_child_count())
+			await _tick()
+		grabs.append(frog.grab_count)
+		dists.append(main.distance)
+		print("  種子 %3d：抓 %2d 次，飛 %4d m，%s" % [
+			s, frog.grab_count, GameState.to_meters(main.distance),
+			"撐滿時間" if main.phase == Main.Phase.PLAYING else "死亡"])
+		if main.phase == Main.Phase.PLAYING:
+			main._game_over()
+	var good := 0
+	for gcount in grabs:
+		if gcount >= 6:
+			good += 1
+	dists.sort()
+	print("  放手 %d 次，放手瞬間速度誤差最大 %.4f，下一格速度變化最大 %.1f" % [
+		total_releases, worst_release_error, worst_next_tick_jump])
+	print("  距離中位數 %d m，最遠 %d m，場上節點最多 %d 個" % [
+		GameState.to_meters(dists[dists.size() / 2]), GameState.to_meters(dists[-1]), max_nodes])
+	_check(total_releases >= 20, "機器人應該放手至少 20 次")
+	_check(worst_release_error < 0.001, "收舌瞬間速度必須原封不動")
+	_check(worst_next_tick_jump < 40.0, "收舌後下一格速度不該被重設")
+	_check(ignored_ok, "舌頭伸出與收回中應該不理點擊")
+	_check(good * 10 >= SEEDS.size() * 7, "至少七成的局要能連續抓放 6 次以上")
+	_check(dists[-1] >= 5000.0, "最好的一局應該飛超過 50 m")
+	_check(max_nodes < 80, "遊玩中接點與障礙物節點數應該有上限")
+
+
+# ---- 死亡、再來一次 ----
+func _test_restart() -> void:
+	print("[死亡與重新開始]")
+	var frog: Node2D = main.frog
+	main.level.seed_value = 5
+	main.restart()
+	_check(main.phase == Main.Phase.READY and frog.state == Frog.PlayerState.READY, "重來後應該回到準備狀態")
+	main._last_tap_frame = -1
+	main.handle_tap()
+	_check(main.phase == Main.Phase.PLAYING and frog.state == Frog.PlayerState.FLYING, "點一下應該起跳")
+	_check(frog.velocity.x > 0.0 and frog.velocity.y < 0.0, "起跳應該往前往上")
+	# 完全不點，讓牠掉下去
+	var guard := 0
+	while main.phase == Main.Phase.PLAYING and guard < 120 * 20:
+		guard += 1
+		await _tick()
+	_check(main.phase == Main.Phase.GAME_OVER, "掉到地面危險區應該死亡")
+	_check(frog.state == Frog.PlayerState.DEAD, "死亡後青蛙應該是死亡狀態")
+	_check(not frog.tap(), "死亡後不該再收點擊")
+	var died_at: float = main.distance
+	_check(GameState.best_distance >= died_at, "最高紀錄應該不小於這一局")
+	main._last_tap_frame = -1
+	main.handle_tap()
+	_check(main.phase == Main.Phase.GAME_OVER, "剛死的瞬間點擊不該馬上重來（防手滑）")
+	for i in 120:
+		await _tick()
+	main._last_tap_frame = -1
+	main.handle_tap()
+	_check(main.phase == Main.Phase.READY, "過了一下再點應該重新開始")
+	_check(main.distance == 0.0 and frog.grab_count == 0, "重新開始後距離與次數歸零")
+	_check(frog.position.distance_to(main._start) < 0.01, "重新開始後青蛙回到起點")
+
+
+# ---- 飛很遠：物件數不會一直長、每個接點都搆得到 ----
+func _test_soak() -> void:
+	print("[長距離生成]")
+	main.level.seed_value = 7
+	main.restart()
+	main.set_physics_process(false)
+	var level: Node2D = main.level
+	var anchors: Node2D = main.anchors
+	var x := 0.0
+	var count_early := 0
+	var count_late := 0
+	var max_gap := 0.0
+	var min_y := INF
+	var max_y := -INF
+	var same_height_streak := 0
+	var worst_streak := 0
+	var last_checked: Node2D = null
+	var total_px := 600000.0
+	while x < total_px:
+		x += 300.0
+		level.update(x)
+		var n: int = anchors.get_child_count() + level.get_child_count()
+		if x < total_px * 0.25:
+			count_early = maxi(count_early, n)
+		elif x > total_px * 0.75:
+			count_late = maxi(count_late, n)
+		var act: Array = anchors.active
+		for i in range(1, act.size()):
+			var a: Node2D = act[i - 1]
+			var b: Node2D = act[i]
+			if last_checked != null and b.position.x <= last_checked.position.x:
+				continue
+			max_gap = maxf(max_gap, a.position.distance_to(b.position))
+			min_y = minf(min_y, b.position.y)
+			max_y = maxf(max_y, b.position.y)
+			if absf(a.position.y - b.position.y) < 8.0:
+				same_height_streak += 1
+			else:
+				same_height_streak = 0
+			worst_streak = maxi(worst_streak, same_height_streak)
+		if not act.is_empty():
+			last_checked = act[-1]
+	print("  飛了 %d m：前段節點最多 %d，後段最多 %d，池子裡接點 %d、障礙物 %d" % [
+		GameState.to_meters(total_px), count_early, count_late, anchors.pooled_count(), level.pooled_count()])
+	print("  相鄰接點最遠 %.0f（舌頭 %.0f），高度範圍 %.0f～%.0f，連續同高最多 %d 個" % [
+		max_gap, t.max_tongue_length, min_y, max_y, worst_streak])
+	_check(count_late <= count_early + 3, "飛很遠之後節點數不該比前段多")
+	_check(count_late < 80, "節點總數應該有上限")
+	_check(max_gap <= t.max_tongue_length, "相鄰接點距離不該超過舌頭長度")
+	_check(max_y - min_y > 80.0, "接點高度應該有變化")
+	_check(worst_streak < 4, "不該連續好幾個接點都在同一高度")
+	main.set_physics_process(true)

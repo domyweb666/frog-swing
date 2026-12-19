@@ -1,0 +1,130 @@
+extends Node2D
+## 整場遊戲的流程：準備 → 遊玩 → 結束 → 再來一次。
+## 也負責收玩家的點擊、判定死亡、算距離。
+
+enum Phase { READY, PLAYING, GAME_OVER }
+
+## 起始平台的頂面
+const PLATFORM_TOP := Vector2(0.0, 520.0)
+## 結束後過多久才收「再來一次」的點擊，避免手滑
+const RETRY_DELAY := 0.6
+const Frog := preload("res://scripts/player/frog.gd")
+
+@export var tuning: Resource
+
+var phase: int = Phase.READY
+## 這一局最遠飛到哪（像素）
+var distance := 0.0
+var elapsed := 0.0
+
+var _start := Vector2.ZERO
+var _over_time := 0.0
+var _last_tap_frame := -1
+
+@onready var frog: Node2D = $Frog
+@onready var anchors: Node2D = $Anchors
+@onready var level: Node2D = $Level
+@onready var camera: Camera2D = $Camera
+@onready var backdrop: Node2D = $Backdrop
+@onready var hud: CanvasLayer = $HUD
+
+
+func _ready() -> void:
+	frog.tuning = tuning
+	frog.anchor_manager = anchors
+	level.tuning = tuning
+	level.anchors = anchors
+	camera.tuning = tuning
+	camera.target = frog
+	backdrop.tuning = tuning
+	backdrop.camera = camera
+	backdrop.platform_pos = PLATFORM_TOP
+	_start = PLATFORM_TOP - Vector2(0.0, tuning.frog_radius)
+	restart()
+
+
+func restart() -> void:
+	phase = Phase.READY
+	distance = 0.0
+	elapsed = 0.0
+	frog.reset(_start)
+	level.reset(_start)
+	level.update(_start.x)
+	camera.snap()
+	hud.show_ready(not GameState.title_shown)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var pressed := false
+	if event is InputEventScreenTouch:
+		pressed = event.pressed
+	elif event is InputEventKey:
+		pressed = event.pressed and not event.echo and event.keycode in [KEY_SPACE, KEY_ENTER]
+	if pressed:
+		handle_tap()
+
+
+## 整個遊戲唯一的操作
+func handle_tap() -> void:
+	# 同一個畫面格只收一次
+	var frame := Engine.get_process_frames()
+	if frame == _last_tap_frame:
+		return
+	_last_tap_frame = frame
+	match phase:
+		Phase.READY:
+			GameState.title_shown = true
+			phase = Phase.PLAYING
+			frog.launch()
+			hud.show_playing()
+		Phase.PLAYING:
+			frog.tap()
+		Phase.GAME_OVER:
+			if _over_time >= RETRY_DELAY:
+				restart()
+
+
+func _physics_process(dt: float) -> void:
+	match phase:
+		Phase.PLAYING:
+			elapsed += dt
+			distance = maxf(distance, frog.position.x - _start.x)
+			level.update(frog.position.x, frog.current_anchor)
+			_update_highlight()
+			if _is_frog_hit():
+				_game_over()
+			else:
+				hud.update_score(distance, maxf(GameState.best_distance, distance), elapsed)
+		Phase.GAME_OVER:
+			var before := _over_time
+			_over_time += dt
+			if before < RETRY_DELAY and _over_time >= RETRY_DELAY:
+				hud.show_retry_hint()
+
+
+## 現在點下去會抓到的接點，圈起來給玩家看
+func _update_highlight() -> void:
+	var target: Node2D = null
+	if frog.state == Frog.PlayerState.FLYING:
+		target = anchors.find_best(frog.global_position, frog.velocity, tuning)
+	anchors.set_highlight(target)
+
+
+func _is_frog_hit() -> bool:
+	var r: float = tuning.frog_radius
+	if frog.position.y + r * 0.5 > tuning.ground_y:
+		return true
+	for o in level.obstacles:
+		if o.hits(frog.global_position, r):
+			return true
+	return false
+
+
+func _game_over() -> void:
+	phase = Phase.GAME_OVER
+	_over_time = 0.0
+	frog.die()
+	anchors.set_highlight(null)
+	var is_new: bool = GameState.submit(distance)
+	hud.update_score(distance, GameState.best_distance, elapsed)
+	hud.show_game_over(distance, GameState.best_distance, is_new, elapsed)

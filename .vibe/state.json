@@ -1,9 +1,21 @@
 {
-  "station": "idle",
-  "updated_at": "2026-12-20T00:50:00+08:00",
+  "station": "audit-batch",
+  "updated_at": "2026-12-20T03:00:00+08:00",
   "updated_by": "vibe-traffic-control",
-  "pieces": { "todo": 0, "machine_verified": 0, "human_verified": 0 },
-  "chunks": [],
+  "pieces": {
+    "todo": 0,
+    "machine_verified": 3,
+    "human_verified": 0
+  },
+  "chunks": [
+    {
+      "name": "Phase 1-3 可玩原型",
+      "total": 3,
+      "machine_done": 3,
+      "human_verified": false,
+      "approved": true
+    }
+  ],
   "pending_immediate_verify": [],
   "skipped_gates": []
 }
