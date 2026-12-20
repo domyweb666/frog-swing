@@ -1,4 +1,4 @@
-# 青蛙擺盪 交接（2026-12-20，TestFlight 打包流程寫好，等多米做三件事）
+# 青蛙擺盪 交接（2026-12-20，第一版 TestFlight 已上傳，等多米真機試玩）
 
 ## 現況
 - Godot 4.7.2，橫式 1280x720，GDScript。規格書原文在 docs/規格書.md。Phase 1–4 與難度表都做完，等多米試玩。
@@ -16,9 +16,8 @@
 ## 等多米
 1. 難度（第 2 版）：開頭會不會太無聊、中段靠固定節奏過不過得去、死在幾秒怎麼死的、有沒有過不去的段落。翻身感覺、九個音效（沒人聽過，只對過音量）、看不看得清楚。清單在 docs/試玩說明.md。
 2. TestFlight：多米 2026-12-20 說要做。打包流程寫好了（.github/workflows/ios.yml、tools/ios/、export_presets.cfg，照極速鳥那套抄，拿掉 AdMob 和音檔加密）。repo 是公開的 https://github.com/domyweb666/frog-swing（多米選的，本機 master 對 GitHub 的 main，可以直接 push）。Bundle ID org.domyweb.frogswing，描述檔名 Frog Swing CI App Store。圖示是草稿（tools/make_icon.py）。這一版沒接真廣告，TestFlight 版死亡畫面上方是空的。
-   - 2026-12-20 雲端只編譯通過（run 50561099022，不簽章）。簽章、上傳那幾步還沒跑過。
-   - 等多米做 tools/ios/README.md 的三件事：登記 App ID、建 app 記錄、放六個 secrets。
-   - 都好了就 `git tag tf-1 && git push origin tf-1`，用 `gh run watch --interval 120` 盯，簽章與上傳那幾步是第一次跑。
+   - 2026-12-20 tf-1 已上傳（run 50641019865，簽章、上傳、測試說明全過），等多米真機回饋。六個 secrets 都在 repo 裡；.p12 和密碼的原檔在多米電腦的 voicetype-signing 資料夾，發佈憑證 2027-10-31 到期。
+   - 出下一版：改 tools/ios/testflight_notes.txt、提交推上去，再 `git tag tf-2 && git push origin tf-2`。
    - 只想確認編得過：`gh workflow run ios.yml -R domyweb666/frog-swing -f compile_only=true`。
    - 生成一段在電腦上中位 4.4 毫秒、99% 在 12 毫秒內、最慢 20.5 毫秒，手機沒量，要在真機看會不會頓。背景音樂沒做，多米沒要。
 
