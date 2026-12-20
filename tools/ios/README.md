@@ -30,4 +30,4 @@
 
 版號在 `export_presets.cfg` 的 `short_version`。圖示是 `python tools/make_icon.py` 產生的 `assets/art/app_icon.png`。
 
-這一版沒有接真的廣告，`autoload/ads.gd` 的假橫幅只在開發版出現，TestFlight 版死亡畫面上方是空的。
+死亡畫面上方接了 AdMob 橫幅，現在用 Google 的測試廣告。換正式廣告要一起改兩個編號：`autoload/ads.gd` 的 `BANNER_UNIT_ID`、`project.godot` 的 `admob/general/ios/app_id`。

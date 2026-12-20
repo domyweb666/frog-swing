@@ -12,6 +12,10 @@ run/main_scene="res://scenes/main/Main.tscn"
 config/icon="res://assets/art/app_icon.png"
 config/features=PackedStringArray("4.7", "Mobile")
 
+[admob]
+
+general/ios/app_id="ca-app-pub-3940256099942544~1458002511"
+
 [autoload]
 
 GameState="*res://autoload/game_state.gd"

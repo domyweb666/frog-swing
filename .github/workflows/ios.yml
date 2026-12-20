@@ -80,35 +80,40 @@ jobs:
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)"
           xcodebuild -version
 
-      - name: 快取 Godot
+      - name: 快取 Godot 與外掛
         id: cache
         uses: actions/cache@v4
         with:
           path: dl
-          key: godot-4.7.2
+          key: godot-4.7.2-admob-5.1.0
 
-      - name: 下載 Godot 與匯出範本
+      - name: 下載 Godot、匯出範本、AdMob 的 iPhone 檔
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p dl && cd dl
           G=https://github.com/godotengine/godot/releases/download/4.7.2-stable
+          P=https://github.com/poingstudios/godot-admob-plugin/releases/download/v5.1.0
           curl -sSLf --retry 3 -o godot.zip "$G/Godot_v4.7.2-stable_macos.universal.zip"
           curl -sSLf --retry 3 -o t.tpz "$G/Godot_v4.7.2-stable_export_templates.tpz"
+          curl -sSLf --retry 3 -o admob-ios.zip "$P/ios-template-v4.7.2.zip"
           shasum -a 256 -c - <<'S'
           c58a24e31d720be9d62f60cb5627c4e695fb72f21b0cfe1bc9ccaa9a3b3ba63e  godot.zip
           f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  t.tpz
+          6e7f1c807761f9c0ad45d335ac4c74acd4bba7a31f9e1c7cd16a5220010cce71  admob-ios.zip
           S
           unzip -qj t.tpz templates/ios.zip templates/version.txt -d tpl
           rm t.tpz
 
-      - name: 裝好 Godot
+      - name: 裝好 Godot 與外掛
         run: |
           set -euo pipefail
           unzip -q dl/godot.zip -d "$RUNNER_TEMP/godot"
           T="$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
           mkdir -p "$T" && cp dl/tpl/* "$T/"
           touch dl/.gdignore
+          unzip -q dl/admob-ios.zip -d "$RUNNER_TEMP/admob-ios"
+          bash tools/ios/install_admob.sh "$RUNNER_TEMP/admob-ios"
 
       - name: 用 Godot 產生 Xcode 專案
         env:
@@ -123,9 +128,11 @@ jobs:
           "$GODOT" --headless --path . --import > import.log 2>&1 || true
           # 只產生專案時 Godot 的結束碼不準，看檔案和紀錄
           "$GODOT" --headless --path . --export-release iOS build/frog.ipa > export.log 2>&1 || true
-          grep -E -A4 "ERROR" import.log export.log || true
+          grep -E -A4 "ERROR|AdMob" import.log export.log || true
           if grep -E "Project export for preset .* failed" export.log; then exit 1; fi
           plutil -lint build/frog.xcodeproj/project.pbxproj
+          # 廣告的 App ID 沒進 Info.plist，app 一開就會閃退，先擋下來
+          grep -A1 GADApplicationIdentifier build/frog/frog-Info.plist
 
       - name: 只編譯（不簽章）
         if: ${{ inputs.compile_only }}
