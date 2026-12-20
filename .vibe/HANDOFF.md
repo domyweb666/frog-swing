@@ -10,7 +10,7 @@
 - 第 2 版的紅燈：固定 45 度放手的機器人活 19.4 秒、加手抖的 12.8 秒，還是比模擬新手久（修訂前 26.5 和 22）。再收試過：trap_permille 拉到六到九成，一般 10.2、高手 23 秒，比第 1 版還難，所以沒用。高手那檔對 TRAP_WINDOW_MIN 很敏感（4 格 27.8 秒、5 格 37.5、6 格 78）。零誤差那檔（含救援搜尋）這版沒跑完。一直按著不放會掛著不死也不加分，這是照多米定案的手感，沒動。
 - 量時機的工具：tests/probe.tscn（每段把放手 × 按下全試一遍，gen=1 只生成、draw=1 輸出路線），tools/probe_report.py 出統計，tools/draw_routes.py 畫示意圖。
 - level_generator._ref_swings_on 的迴圈是把 SwingPhysics.step 的算式直接抄進去的（為了速度），改 swing_physics.gd 的算式要兩邊一起改。
-- 廣告：多米 2026-12-20 同意第一版只放死亡畫面正上方的橫幅，玩的時候和起跳前都不放；全螢幕廣告先不開、看影片復活不做。autoload/ads.gd：iPhone 走 AdMob 真橫幅（addons/admob，Poing Studios 5.1.0，從極速鳥搬來，不要在編輯器啟用），電腦上畫假橫幅。現在用 Google 測試編號，換正式要一起改 ads.gd 的 BANNER_UNIT_ID 和 project.godot 的 admob/general/ios/app_id。iPhone 上還沒看過。2026-12-20 多米要我代建 AdMob 的 app（青蛙擺盪）與橫幅單元（死亡畫面橫幅），他只負責登入。規劃在 docs/廣告規劃.md。
+- 廣告：多米 2026-12-20 同意第一版只放死亡畫面正上方的橫幅，玩的時候和起跳前都不放；全螢幕廣告先不開、看影片復活不做。autoload/ads.gd：iPhone 走 AdMob 真橫幅（addons/admob，Poing Studios 5.1.0，從極速鳥搬來，不要在編輯器啟用），電腦上畫假橫幅。現在用 Google 測試編號，換正式要一起改 ads.gd 的 BANNER_UNIT_ID 和 project.godot 的 admob/general/ios/app_id。iPhone 上還沒看過。AdMob 的 app 與橫幅單元已由「廣告投放討論」會話建好，不要重建，正式編號在 docs/廣告規劃.md「正式廣告編號」；等多米看過 TestFlight 的測試廣告再換。帶外掛的版本雲端只編譯通過（run 50642820182）。規劃在 docs/廣告規劃.md。
 - 自動試玩 86 項全過（10 局的機器人改成照參考路線飛，不再是固定 45 度）。tests/Shots.tscn 會拍 7-hit-*.png：撞死那一格的特寫。
 
 ## 等多米
