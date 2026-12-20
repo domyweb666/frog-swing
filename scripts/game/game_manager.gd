@@ -111,6 +111,7 @@ func handle_press() -> void:
 	match phase:
 		Phase.READY:
 			GameState.title_shown = true
+			GameState.count_attempt()
 			phase = Phase.PLAYING
 			frog.launch()
 			Sfx.play("jump")

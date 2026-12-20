@@ -11,7 +11,7 @@
 - 量時機的工具：tests/probe.tscn（每段把放手 × 按下全試一遍，gen=1 只生成、draw=1 輸出路線），tools/probe_report.py 出統計，tools/draw_routes.py 畫示意圖。
 - level_generator._ref_swings_on 的迴圈是把 SwingPhysics.step 的算式直接抄進去的（為了速度），改 swing_physics.gd 的算式要兩邊一起改。
 - 廣告：多米 2026-12-20 同意第一版只放死亡畫面正上方的橫幅，玩的時候和起跳前都不放；全螢幕廣告先不開、看影片復活不做。autoload/ads.gd：iPhone 走 AdMob 真橫幅（addons/admob，Poing Studios 5.1.0，從極速鳥搬來，不要在編輯器啟用），電腦上畫假橫幅。現在用 Google 測試編號，換正式要一起改 ads.gd 的 BANNER_UNIT_ID 和 project.godot 的 admob/general/ios/app_id。iPhone 上還沒看過。AdMob 的 app 與橫幅單元已由「廣告投放討論」會話建好，不要重建，正式編號在 docs/廣告規劃.md「正式廣告編號」；等多米看過 TestFlight 的測試廣告再換。帶外掛的版本雲端只編譯通過（run 50642820182）。規劃在 docs/廣告規劃.md。
-- 自動試玩 86 項全過（10 局的機器人改成照參考路線飛，不再是固定 45 度）。tests/Shots.tscn 會拍 7-hit-*.png：撞死那一格的特寫。
+- 自動試玩 92 項全過（10 局的機器人改成照參考路線飛，不再是固定 45 度）。tests/Shots.tscn 會拍 7-hit-*.png：撞死那一格的特寫。
 
 ## 等多米
 1. 難度（第 2 版）：開頭會不會太無聊、中段靠固定節奏過不過得去、死在幾秒怎麼死的、有沒有過不去的段落。翻身感覺、九個音效（沒人聽過，只對過音量）、看不看得清楚。清單在 docs/試玩說明.md。
@@ -31,7 +31,7 @@
 - data/tuning.tres + scripts/game/tuning.gd：所有參數，「翻身」那組只影響畫面
 - scripts/player：frog.gd（狀態機＋物理；_update_pose 以下只管畫面）、frog_sheet.gd（make_frog.py 產生，不要手改）、swing_physics.gd、tongue_controller.gd
 - scripts/world：anchor_manager、level_generator、obstacle、camera_controller、backdrop、pixel_art（一顆像素＝3 單位）
-- scripts/fx/fx.gd：小方塊、白閃、震動；autoload/sfx.gd：音效；autoload/game_state.gd：最高紀錄；autoload/ads.gd：橫幅廣告
+- scripts/fx/fx.gd：小方塊、白閃、震動；autoload/sfx.gd：音效；autoload/game_state.gd：最高紀錄、總嘗試次數（起跳就加一並存檔）；autoload/ads.gd：橫幅廣告
 - tools/：make_frog.py（立體青蛙算圖，約 20 秒）、make_art.py（其他圖）、make_sfx.py（音效）
 
 ## 踩過的坑

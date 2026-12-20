@@ -46,6 +46,7 @@ func _ready() -> void:
 	await _test_bot_runs()
 	await _test_restart()
 	await _test_ad_banner()
+	_test_attempts()
 	await _test_soak()
 	print("")
 	print("通過 %d 項，沒過 %d 項" % [_passed, _fails.size()])
@@ -522,6 +523,48 @@ func _die_and_wait() -> void:
 	main._game_over()
 	for i in 120:
 		await _tick()
+
+
+func _test_attempts() -> void:
+	print("[嘗試次數]")
+	var before: int = GameState.attempts
+	var best: float = GameState.best_distance
+	main.restart()
+	_check(GameState.attempts == before, "還沒起跳不該算一次")
+	_last_tap_reset()
+	main.handle_press()
+	_check(GameState.attempts == before + 1, "起跳要算一次")
+	main.hud.update_score(0.0, best, 0.0)
+	_check(main.hud._info.text.ends_with("嘗試 %d 次" % (before + 1)), "左上角要寫出嘗試次數")
+	_last_tap_reset()
+	main.handle_press()
+	main._game_over()
+	_check(GameState.attempts == before + 1, "玩的時候再按、死掉都不該多算")
+	# 存檔：用測試專用的檔，不碰真的紀錄
+	var path := "user://test_frog_swing.cfg"
+	var old := ConfigFile.new()
+	old.set_value("score", "best_distance", 7600.0)
+	old.save(path)
+	GameState.save_path = path
+	GameState.persist = true
+	GameState.load_save()
+	_check(GameState.attempts == 0 and GameState.best_distance == 7600.0, "舊版存檔要讀得進來，次數從 0 算")
+	GameState.count_attempt()
+	GameState.count_attempt()
+	GameState.submit(9000.0)
+	GameState.attempts = 0
+	GameState.best_distance = 0.0
+	GameState.load_save()
+	_check(GameState.attempts == 2 and GameState.best_distance == 9000.0, "次數和最高紀錄都要存得住")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	GameState.persist = false
+	GameState.save_path = GameState.SAVE_PATH
+	GameState.attempts = before
+	GameState.best_distance = best
+
+
+func _last_tap_reset() -> void:
+	main._last_tap_frame = -1
 
 
 func _test_ad_banner() -> void:

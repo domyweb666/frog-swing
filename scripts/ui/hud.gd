@@ -1,5 +1,5 @@
 extends CanvasLayer
-## 畫面上的字：距離（上方置中的大數字）、最高紀錄、時間、標題、開始提示、結束面板。
+## 畫面上的字：距離（上方置中的大數字）、最高紀錄、時間、嘗試次數、標題、開始提示、結束面板。
 
 const PX := 3.0
 const FONT := preload("res://assets/fonts/Cubic_11.ttf")
@@ -148,7 +148,7 @@ func update_score(distance: float, best: float, time: float) -> void:
 	if text != _score_text:
 		_score_text = text
 		_score.queue_redraw()
-	_info.text = "最高 %d m　%s" % [GameState.to_meters(best), _clock(time)]
+	_info.text = "最高 %d m　%s\n嘗試 %d 次" % [GameState.to_meters(best), _clock(time), GameState.attempts]
 
 
 func show_game_over(distance: float, best: float, is_new: bool, time: float) -> void:
