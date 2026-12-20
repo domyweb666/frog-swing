@@ -10,12 +10,12 @@
 - 第 2 版的紅燈：固定 45 度放手的機器人活 19.4 秒、加手抖的 12.8 秒，還是比模擬新手久（修訂前 26.5 和 22）。再收試過：trap_permille 拉到六到九成，一般 10.2、高手 23 秒，比第 1 版還難，所以沒用。高手那檔對 TRAP_WINDOW_MIN 很敏感（4 格 27.8 秒、5 格 37.5、6 格 78）。零誤差那檔（含救援搜尋）這版沒跑完。一直按著不放會掛著不死也不加分，這是照多米定案的手感，沒動。
 - 量時機的工具：tests/probe.tscn（每段把放手 × 按下全試一遍，gen=1 只生成、draw=1 輸出路線），tools/probe_report.py 出統計，tools/draw_routes.py 畫示意圖。
 - level_generator._ref_swings_on 的迴圈是把 SwingPhysics.step 的算式直接抄進去的（為了速度），改 swing_physics.gd 的算式要兩邊一起改。
-- 廣告：多米 2026-12-20 同意第一版只放死亡畫面正上方的橫幅，玩的時候和起跳前都不放；全螢幕廣告先不開、看影片復活不做。假橫幅做好了（autoload/ads.gd，只在開發版出現），真廣告要等 iOS 匯出。規劃在 docs/廣告規劃.md。
+- 廣告：多米 2026-12-20 同意第一版只放死亡畫面正上方的橫幅，玩的時候和起跳前都不放；全螢幕廣告先不開、看影片復活不做。autoload/ads.gd：iPhone 走 AdMob 真橫幅（addons/admob，Poing Studios 5.1.0，從極速鳥搬來，不要在編輯器啟用），電腦上畫假橫幅。現在用 Google 測試編號，換正式要一起改 ads.gd 的 BANNER_UNIT_ID 和 project.godot 的 admob/general/ios/app_id。iPhone 上還沒看過。2026-12-20 多米要我代建 AdMob 的 app（青蛙擺盪）與橫幅單元（死亡畫面橫幅），他只負責登入。規劃在 docs/廣告規劃.md。
 - 自動試玩 86 項全過（10 局的機器人改成照參考路線飛，不再是固定 45 度）。tests/Shots.tscn 會拍 7-hit-*.png：撞死那一格的特寫。
 
 ## 等多米
 1. 難度（第 2 版）：開頭會不會太無聊、中段靠固定節奏過不過得去、死在幾秒怎麼死的、有沒有過不去的段落。翻身感覺、九個音效（沒人聽過，只對過音量）、看不看得清楚。清單在 docs/試玩說明.md。
-2. TestFlight：多米 2026-12-20 說要做。打包流程寫好了（.github/workflows/ios.yml、tools/ios/、export_presets.cfg，照極速鳥那套抄，拿掉 AdMob 和音檔加密）。repo 是公開的 https://github.com/domyweb666/frog-swing（多米選的，本機 master 對 GitHub 的 main，可以直接 push）。Bundle ID org.domyweb.frogswing，描述檔名 Frog Swing CI App Store。圖示是草稿（tools/make_icon.py）。這一版沒接真廣告，TestFlight 版死亡畫面上方是空的。
+2. TestFlight：多米 2026-12-20 說要做。打包流程寫好了（.github/workflows/ios.yml、tools/ios/、export_presets.cfg，照極速鳥那套抄，拿掉音檔加密）。repo 是公開的 https://github.com/domyweb666/frog-swing（多米選的，本機 master 對 GitHub 的 main，可以直接 push）。Bundle ID org.domyweb.frogswing，描述檔名 Frog Swing CI App Store。圖示是草稿（tools/make_icon.py）。TestFlight 版死亡畫面上方會是 Google 的測試廣告。
    - 2026-12-20 tf-1 已上傳（run 50641019865，簽章、上傳、測試說明全過），等多米真機回饋。六個 secrets 都在 repo 裡；.p12 和密碼的原檔在多米電腦的 voicetype-signing 資料夾，發佈憑證 2027-10-31 到期。
    - 出下一版：改 tools/ios/testflight_notes.txt、提交推上去，再 `git tag tf-2 && git push origin tf-2`。
    - 只想確認編得過：`gh workflow run ios.yml -R domyweb666/frog-swing -f compile_only=true`。
@@ -31,7 +31,7 @@
 - data/tuning.tres + scripts/game/tuning.gd：所有參數，「翻身」那組只影響畫面
 - scripts/player：frog.gd（狀態機＋物理；_update_pose 以下只管畫面）、frog_sheet.gd（make_frog.py 產生，不要手改）、swing_physics.gd、tongue_controller.gd
 - scripts/world：anchor_manager、level_generator、obstacle、camera_controller、backdrop、pixel_art（一顆像素＝3 單位）
-- scripts/fx/fx.gd：小方塊、白閃、震動；autoload/sfx.gd：音效；autoload/game_state.gd：最高紀錄；autoload/ads.gd：橫幅廣告（現在是假的）
+- scripts/fx/fx.gd：小方塊、白閃、震動；autoload/sfx.gd：音效；autoload/game_state.gd：最高紀錄；autoload/ads.gd：橫幅廣告
 - tools/：make_frog.py（立體青蛙算圖，約 20 秒）、make_art.py（其他圖）、make_sfx.py（音效）
 
 ## 踩過的坑
