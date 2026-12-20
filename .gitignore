@@ -1,7 +1,9 @@
 .godot/
 *.translation
-export_presets.cfg
 shots/
 .vibe/.turn-count
 # 存活表跑批的逐局結果
 sim/
+# 雲端打包時下載的 Godot 與產生的 Xcode 專案
+dl/
+build/

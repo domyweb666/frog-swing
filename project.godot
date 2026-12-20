@@ -9,6 +9,7 @@ config_version=5
 config/name="青蛙擺盪"
 config/description="One Tap. One Frog. Endless Swing."
 run/main_scene="res://scenes/main/Main.tscn"
+config/icon="res://assets/art/app_icon.png"
 config/features=PackedStringArray("4.7", "Mobile")
 
 [autoload]
