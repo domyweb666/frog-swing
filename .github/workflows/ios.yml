@@ -118,6 +118,8 @@ jobs:
           sed -i '' -e "s/TEAMID0000/${APPLE_TEAM_ID:-TEAMID0000}/" \
             -e "s/^application\/version=.*/application\/version=\"$BUILD_NUMBER\"/" export_presets.cfg
           GODOT="$(ls -d "$RUNNER_TEMP"/godot/*.app | head -1)/Contents/MacOS/Godot"
+          # Godot 不會自己建輸出資料夾；.gdignore 讓它不把產生的 Xcode 專案當素材掃
+          mkdir -p build && touch build/.gdignore
           "$GODOT" --headless --path . --import > import.log 2>&1 || true
           # 只產生專案時 Godot 的結束碼不準，看檔案和紀錄
           "$GODOT" --headless --path . --export-release iOS build/frog.ipa > export.log 2>&1 || true
