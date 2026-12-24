@@ -1,10 +1,10 @@
 # 青蛙擺盪 交接（2026-12-20，TestFlight 第二版 build 5 已上傳，等多米真機試玩）
 
-## 2026-12-24：上架 1.0.0，只剩真機、錄影、隱私問卷、送審（這段跟下面衝突時以這段為準）
+## 2026-12-24：上架 1.0.0，只剩隱私問卷、送審（這段跟下面衝突時以這段為準）
 - **做完的**：開機徽章、正式廣告、隱私與授權頁、結尾改版（平常一局留舊面板；破紀錄或拿到成就出大場面 scripts/ui/moment.gd；分數 scripts/game/run_tally.gd；15 個成就 scripts/game/achievements.gd；成就頁 scripts/ui/badge_page.gd）。重來維持 0.6 秒後按哪裡都行，多米很在意，不要變慢。自動試玩 147 項全過。
-- **線上**：兩個網頁已上線並對過新內容；GitHub main 已推；商店後台 fill 和 media 都跑過，讀回來一致（143 區、設成通過後手動上架、審查影片還沒有）。tf-3（舊結尾）已上傳。tf-4（新結尾，run 51479827883）寫這段時還在排 Mac，要自己查；送審用 tf-4 的建置。
-- **等多米**：真機看 tf-4（測試說明在 tools/ios/testflight_notes.txt）；錄影存 tools/ios/store/review.mp4；登入 App Store Connect 填 App 隱私問卷並按發佈。步驟在 docs/上架資料.md。
-- 之後：影片推上去、再跑一次 media、submit 填 tf-4 的建置號。**submit 一定要多米再說一次。**
+- **線上**：網頁、GitHub main、TestFlight 1.0.0（7）都好了，送審用建置 7。商店後台的文字、截圖、審查影片、備註都填好，讀回來一致，設成通過後手動上架。
+- **審查影片**：多米真機錄的，剪掉 TestFlight 說明頁、糊掉主畫面其他 app，存在 tools/ios/store/review.mp4。影片裡沒有廣告（正式廣告還沒有量），沒拍到隱私與授權頁，備註已照實寫。
+- **還差**：1. 多米登入 App Store Connect 填 App 隱私問卷並按「發佈」（答案在 docs/上架資料.md 第二節，追蹤選否）。2. 多米說可以送審後跑 `gh workflow run asc.yml -R domyweb666/frog-swing -f mode=submit -f build=7`。**沒有他再說一次不准跑。**
 - 成就門檻：體操選手從 10 圈改成 50 圈（模擬第一局就拿到）。離地了、翻身、頭有點暈第一局幾乎必拿，當見面禮留著。最高分有存但畫面上沒地方看。只拿成就沒破紀錄時沒有音效。
 - 改分數、成就數量或按鈕位置時，domyweb 的 frogswing 支援頁、隱私頁和 asc_listing.json 要一起改。
 - 沒驗：真機上的正式廣告、說明頁在手機上能不能滑、隱私政策鈕開網頁、靜音鍵。tf-3 雲端編譯過。
