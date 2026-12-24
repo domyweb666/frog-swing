@@ -4,7 +4,8 @@
 - **做完的**：開機徽章、正式廣告、隱私與授權頁、結尾改版（平常一局留舊面板；破紀錄或拿到成就出大場面 scripts/ui/moment.gd；分數 scripts/game/run_tally.gd；15 個成就 scripts/game/achievements.gd；成就頁 scripts/ui/badge_page.gd）。重來維持 0.6 秒後按哪裡都行，多米很在意，不要變慢。自動試玩 147 項全過。
 - **線上**：網頁、GitHub main、TestFlight 1.0.0（7）都好了，送審用建置 7。商店後台的文字、截圖、審查影片、備註都填好，讀回來一致，設成通過後手動上架。
 - **審查影片**：多米真機錄的，剪掉 TestFlight 說明頁、糊掉主畫面其他 app，存在 tools/ios/store/review.mp4。影片裡沒有廣告（正式廣告還沒有量），沒拍到隱私與授權頁，備註已照實寫。
-- **還差**：1. App 隱私問卷 2026-12-24 已在網頁填好六項並逐項核對過，停在右上角「發佈」沒按，等多米說可以。2. 多米說可以送審後跑 `gh workflow run asc.yml -R domyweb666/frog-swing -f mode=submit -f build=7`。**兩步都沒有他點頭不准做。**
+- App 隱私問卷 2026-12-24 多米同意後按了發佈（六項、追蹤全填否）。
+- **只差送審**：多米還沒回報真機 1.0.0（7）玩起來有沒有問題，也還沒說可以送審。他說可以後跑 `gh workflow run asc.yml -R domyweb666/frog-swing -f mode=submit -f build=7`。**沒有他點頭不准跑。**
 - 成就門檻：體操選手從 10 圈改成 50 圈（模擬第一局就拿到）。離地了、翻身、頭有點暈第一局幾乎必拿，當見面禮留著。最高分有存但畫面上沒地方看。只拿成就沒破紀錄時沒有音效。
 - 改分數、成就數量或按鈕位置時，domyweb 的 frogswing 支援頁、隱私頁和 asc_listing.json 要一起改。
 - 沒驗：真機上的正式廣告、說明頁在手機上能不能滑、隱私政策鈕開網頁、靜音鍵。tf-3 雲端編譯過。
