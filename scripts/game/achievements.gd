@@ -11,7 +11,7 @@ const LIST: Array[Dictionary] = [
 	{"id": "dist_500", "name": "沒有落地過", "how": "飛到 500 m", "medal": 2, "meters": 500},
 	{"id": "flip", "name": "翻身", "how": "空中翻一整圈", "medal": 0},
 	{"id": "flip_double", "name": "頭有點暈", "how": "一次轉兩圈", "medal": 1},
-	{"id": "flip_ten", "name": "體操選手", "how": "一局翻 10 圈", "medal": 2},
+	{"id": "flip_many", "name": "體操選手", "how": "一局翻 50 圈", "medal": 2},
 	{"id": "graze", "name": "好險", "how": "貼著鋸齒飛過去", "medal": 0},
 	{"id": "graze_five", "name": "貼著飛", "how": "一局擦過 5 顆", "medal": 1},
 	{"id": "grab_30", "name": "舌頭很忙", "how": "一局黏 30 朵花", "medal": 1},
@@ -42,7 +42,7 @@ static func done(tally: RefCounted, grabs: int, meters: int, best: int, is_new: 
 	var others := {
 		"flip": tally.laps >= 1,
 		"flip_double": tally.doubles >= 1,
-		"flip_ten": tally.laps >= 10,
+		"flip_many": tally.laps >= 50,
 		"graze": tally.grazes >= 1,
 		"graze_five": tally.grazes >= 5,
 		"grab_30": grabs >= 30,

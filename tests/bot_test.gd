@@ -766,7 +766,7 @@ func _test_achievements() -> void:
 		[{"meters": 49}, base], [{"meters": 50}, base + ["dist_50"]],
 		[{"meters": 500}, base + ["dist_50", "dist_100", "dist_200", "dist_500"]],
 		[{"laps": 1}, base + ["flip"]], [{"laps": 2, "doubles": 1}, base + ["flip", "flip_double"]],
-		[{"laps": 9}, base + ["flip"]], [{"laps": 10}, base + ["flip", "flip_ten"]],
+		[{"laps": 49}, base + ["flip"]], [{"laps": 50}, base + ["flip", "flip_many"]],
 		[{"grazes": 1}, base + ["graze"]], [{"grazes": 5}, base + ["graze", "graze_five"]],
 		[{"grabs": 29}, base], [{"grabs": 30}, base + ["grab_30"]],
 		[{"meters": 40, "best": 43}, base + ["so_close"]], [{"meters": 40, "best": 44}, base],
