@@ -112,6 +112,8 @@ func _ready() -> void:
 				"alive": result.alive, "cause": _cause(result.alive), "meters": GameState.to_meters(main.distance), "stuck": result.stuck,
 				"moves": level.route_moves, "tight": level.route_tight,
 				"last": [level.route_log[result.anchor].z, level.route_log[maxi(result.anchor - 1, 0)].z, roundi(frog.swing.anchor.y), roundi(frog.swing.length)], "failures": level.route_failures,
+				"grabs": frog.grab_count, "laps": main.tally.laps, "singles": main.tally.singles, "doubles": main.tally.doubles, "grazes": main.tally.grazes,
+				"hang": main.tally.longest_hang, "points": main.tally.points(GameState.to_meters(main.distance)), "saw_gaps": main.tally._closest.values(),
 			}
 			if not result.alive and tier.get("sigma", -1.0) == 0.0 and opt.rescue == "1":
 				row["rescue"] = _rescue(tier, run_seed, result)

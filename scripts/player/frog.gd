@@ -7,6 +7,8 @@ extends Node2D
 signal grabbed(anchor: Node2D)
 signal released(velocity: Vector2)
 signal missed
+## 放手後那次翻身轉完了，轉了幾圈
+signal tumbled(laps: int)
 
 enum PlayerState { READY, FLYING, SHOOTING_TONGUE, SWINGING, RETRACTING, DEAD }
 
@@ -19,6 +21,8 @@ const PixelMask := preload("res://scripts/world/pixel_mask.gd")
 const PX := 3.0
 ## 輪廓離中心最遠多少，碰撞粗篩用
 const REACH := Sheet.CELL * PX * 0.75
+## 剩不到一格圖的角度，看起來就是轉完了
+const LAP_DONE := TAU / Sheet.TURNS
 
 @export var tuning: Resource
 
@@ -48,6 +52,8 @@ var _squash := 0.0
 var _turn := 0.0
 var _turn_left := 0.0
 var _flip_left := 0.0
+## 這次放手要轉幾圈，還沒轉完才大於零
+var _laps := 0
 ## 腿往後拖（負）或往前甩（正）
 var _leg := 0.0
 var _time := 0.0
@@ -72,6 +78,7 @@ func reset(pos: Vector2) -> void:
 	_turn = deg_to_rad(tuning.turn_rest_angle)
 	_turn_left = 0.0
 	_flip_left = 0.0
+	_laps = 0
 	_leg = 0.0
 	_pick_cell()
 	tongue.reset()
@@ -147,6 +154,8 @@ func die(knock := true) -> void:
 	state = PlayerState.DEAD
 	current_anchor = null
 	auto_grab_pending = false
+	# 沒翻完就死掉不算
+	_laps = 0
 	if knock:
 		velocity = Vector2(-120.0, -520.0)
 	_spin = 9.0
@@ -235,6 +244,8 @@ func _update_pose(dt: float) -> void:
 	var settle: float = tuning.turn_settle_speed * (3.5 if state == PlayerState.SWINGING else 1.0)
 	_turn_left *= exp(-settle * dt)
 	_flip_left *= exp(-settle * dt)
+	if _laps > 0 and absf(_turn_left) < LAP_DONE and absf(_flip_left) < LAP_DONE:
+		_finish_laps()
 	var turn := deg_to_rad(tuning.turn_rest_angle)
 	var target := 0.0
 	var rate := 9.0
@@ -262,13 +273,25 @@ func _update_pose(dt: float) -> void:
 
 ## 放開得越快翻得越兇：夠快就整個人轉一圈，很快就轉兩圈；往上衝得猛再加一個前空翻
 func _start_tumble() -> void:
+	# 上一次的還差一點點就又放手，先算給牠
+	if _laps > 0:
+		_finish_laps()
 	var speed := velocity.length()
 	if speed > tuning.turn_speed_one:
 		_turn_left -= TAU
+		_laps += 1
 	if speed > tuning.turn_speed_two:
 		_turn_left -= TAU
+		_laps += 1
 	if velocity.y < -tuning.flip_rise_speed:
 		_flip_left -= TAU
+		_laps += 1
+
+
+func _finish_laps() -> void:
+	var laps := _laps
+	_laps = 0
+	tumbled.emit(laps)
 
 
 ## 依現在的姿勢和角度挑一格圖，順便告訴舌頭嘴巴在哪

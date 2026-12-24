@@ -10,10 +10,12 @@ const SwingPhysics := preload("res://scripts/player/swing_physics.gd")
 const ObstacleScene := preload("res://scenes/obstacles/Spike.tscn")
 const Obstacle := preload("res://scripts/world/obstacle.gd")
 const Difficulty := preload("res://scripts/game/difficulty.gd")
+const RunTally := preload("res://scripts/game/run_tally.gd")
+const Achievements := preload("res://scripts/game/achievements.gd")
 
 const SEEDS := [11, 22, 33, 44, 55, 66, 77, 88, 99, 110]
 const RUN_LIMIT_SECONDS := 90.0
-const EXPECTED_CHECKS := 86
+const EXPECTED_CHECKS := 147
 ## 開頭幾段要留滿窗口；幾何條件太差湊不滿的段落最多佔百分之幾
 const EARLY_SEGMENTS := 5
 const EARLY_TIGHT_PERCENT := 10
@@ -45,8 +47,12 @@ func _ready() -> void:
 	_test_levels()
 	await _test_bot_runs()
 	await _test_restart()
+	_test_tally()
+	_test_achievements()
 	await _test_ad_banner()
+	await _test_moment()
 	await _test_legal_page()
+	await _test_badge_page()
 	_test_attempts()
 	await _test_soak()
 	print("")
@@ -530,6 +536,8 @@ func _test_attempts() -> void:
 	print("[嘗試次數]")
 	var before: int = GameState.attempts
 	var best: float = GameState.best_distance
+	var score: int = GameState.best_score
+	var got: Array[String] = GameState.achievements.duplicate()
 	main.restart()
 	_check(GameState.attempts == before, "還沒起跳不該算一次")
 	_last_tap_reset()
@@ -550,18 +558,30 @@ func _test_attempts() -> void:
 	GameState.persist = true
 	GameState.load_save()
 	_check(GameState.attempts == 0 and GameState.best_distance == 7600.0, "舊版存檔要讀得進來，次數從 0 算")
+	_check(GameState.best_score == 0 and GameState.achievements == ["dist_10", "dist_50"], "舊紀錄 76 m，10 和 50 m 的成就要直接補上，其他不給")
 	GameState.count_attempt()
 	GameState.count_attempt()
-	GameState.submit(9000.0)
+	GameState.submit(9000.0, 1200, ["flip", "dist_10"])
+	GameState.submit(500.0, 300, [])
 	GameState.attempts = 0
 	GameState.best_distance = 0.0
+	GameState.best_score = 0
+	GameState.achievements.clear()
 	GameState.load_save()
 	_check(GameState.attempts == 2 and GameState.best_distance == 9000.0, "次數和最高紀錄都要存得住")
+	_check(GameState.best_score == 1200 and GameState.achievements == ["dist_10", "dist_50", "flip"], "最高分和成就要存得住，不會被比較差的一局蓋掉")
+	var odd := ConfigFile.new()
+	odd.set_value("score", "achievements", ["flip", "flip", "沒有這個", 7])
+	odd.save(path)
+	GameState.load_save()
+	_check(GameState.achievements == ["flip"], "存檔裡重複的、不認得的成就要丟掉")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	GameState.persist = false
 	GameState.save_path = GameState.SAVE_PATH
 	GameState.attempts = before
 	GameState.best_distance = best
+	GameState.best_score = score
+	GameState.achievements = got
 
 
 ## 準備起跳時右上角的「隱私與授權」：按它不起跳，開著的時候遊戲不動
@@ -573,9 +593,9 @@ func _test_legal_page() -> void:
 	var at: Vector2 = hud._legal.get_global_rect().get_center()
 	_check(hud.is_on_legal(at), "準備起跳時右上角要有隱私與授權")
 	_touch(at)
-	_check(main.phase == Main.Phase.READY and not hud.is_legal_open(), "按下去不該起跳，也還不能打開")
+	_check(main.phase == Main.Phase.READY and not hud.is_page_open(), "按下去不該起跳，也還不能打開")
 	_lift(at)
-	_check(hud.is_legal_open() and main.phase == Main.Phase.READY, "放開才打開說明頁")
+	_check(hud.is_page_open() and main.phase == Main.Phase.READY, "放開才打開說明頁")
 	var texts := ""
 	for l in hud._legal_page._list.get_children():
 		texts += l.text
@@ -585,7 +605,7 @@ func _test_legal_page() -> void:
 	hud._legal_page.hide()
 	_touch(at)
 	_lift(Vector2(200, 400))
-	_check(main.phase == Main.Phase.READY and not hud.is_legal_open(), "按了滑開再放手，當作取消")
+	_check(main.phase == Main.Phase.READY and not hud.is_page_open(), "按了滑開再放手，當作取消")
 	_touch(Vector2(200, 400))
 	_check(main.phase == Main.Phase.PLAYING and not hud.is_on_legal(at), "按其他地方照樣起跳，玩的時候入口要收起來")
 
@@ -605,6 +625,8 @@ func _test_ad_banner() -> void:
 	print("[橫幅廣告]")
 	var was_loaded: bool = Ads.loaded
 	Ads.loaded = true
+	# 紀錄很高、成就全拿過，才會是平常的成績面板；大場面在 _test_moment 看
+	_have(90000.0, _all_ids())
 	main.restart()
 	var screen: Vector2 = get_viewport().get_visible_rect().size
 	var on_banner := Vector2(screen.x * 0.5, 40.0)
@@ -620,6 +642,8 @@ func _test_ad_banner() -> void:
 	for i in 120:
 		await _tick()
 	_check(not Ads.banner_rect().grow(Ads.GUARD).intersects(main.hud._panel.get_global_rect()), "橫幅不該擠到成績面板")
+	_check(main.hud._panel.visible and not main.hud._moment.visible, "沒破紀錄也沒新成就，要是平常的成績面板")
+	_check(main.hud._result.text == "遊戲結束\n這次 0 m\n最高 900 m\n時間 0:00", "平常的成績面板維持原本四行字：%s" % main.hud._result.text)
 	_touch(on_banner)
 	_touch(below_banner)
 	_check(main.phase == Main.Phase.GAME_OVER, "按到廣告或它的邊邊，不該重來")
@@ -634,6 +658,219 @@ func _test_ad_banner() -> void:
 	_touch(on_banner)
 	_check(main.phase == Main.Phase.READY, "沒載到廣告時，按正上方也要能重來")
 	Ads.loaded = was_loaded
+
+
+# ---- 分數與成就 ----
+func _all_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for a in Achievements.LIST:
+		ids.append(a.id)
+	return ids
+
+
+## 假裝以前玩到這個程度
+func _have(best: float, got: Array[String]) -> void:
+	GameState.best_distance = best
+	GameState.achievements = got.duplicate()
+
+
+## 用這個速度放手，回傳記下的 [圈數, 單圈次數, 雙圈次數]；die_after 是過幾格死掉，-1 不死
+func _tumble(v: Vector2, die_after := -1) -> Array:
+	var frog: Node2D = main.frog
+	main.restart()
+	frog.state = Frog.PlayerState.FLYING
+	frog.velocity = v
+	frog._start_tumble()
+	for i in 240:
+		if i == die_after:
+			frog.die()
+		frog._update_pose(1.0 / 120.0)
+	return [main.tally.laps, main.tally.singles, main.tally.doubles]
+
+
+func _test_tally() -> void:
+	print("[分數計算]")
+	var tally := RunTally.new()
+	_check(tally.points(46) == 460, "一公尺 10 分")
+	tally.add_laps(1)
+	_check(tally.points(0) == 50, "翻一圈 50 分")
+	tally.add_laps(2)
+	_check(tally.points(0) == 170, "一次轉兩圈 120 分，不再加 50")
+	tally.add_laps(3)
+	_check(tally.points(0) == 290 and tally.laps == 6, "一次轉三圈一樣 120 分，圈數照算")
+	tally.grazes = 2
+	_check(tally.points(10) == 450, "擦過鋸齒一顆 30 分")
+
+	_check(_tumble(Vector2(600, 0)) == [0, 0, 0], "放手不夠快，沒翻就不算")
+	_check(_tumble(Vector2(700, 0)) == [1, 1, 0], "轉一圈")
+	_check(_tumble(Vector2(950, 0)) == [2, 0, 1], "轉兩圈")
+	_check(_tumble(Vector2(100, -600)) == [1, 1, 0], "前空翻也算一圈")
+	_check(_tumble(Vector2(700, 0), 20) == [0, 0, 0], "沒翻完就死掉不算")
+
+	# 鋸齒從正上方靠近到剩 gap，再退開
+	var frog: Node2D = main.frog
+	main.restart()
+	frog.global_position = Vector2(5000, 300)
+	var saw: Node2D = ObstacleScene.instantiate()
+	main.level.add_child(saw)
+	var pass_by := func(who: RefCounted, x: float, gap: float) -> void:
+		saw.setup(Obstacle.Kind.SAW, Vector2(x, 100), 34.0)
+		while who._gap(frog, saw) > gap:
+			saw.position.y += 0.5
+		who.step(0.01, frog, [saw])
+		saw.position.y = -300.0
+		who.step(0.01, frog, [saw])
+	tally = RunTally.new()
+	pass_by.call(tally, 5000.0, RunTally.GRAZE_GAP + 5.0)
+	_check(tally.grazes == 0, "離鋸齒還有一段，不算擦過")
+	pass_by.call(tally, 5001.0, RunTally.GRAZE_GAP - 2.0)
+	_check(tally.grazes == 1, "貼著鋸齒過去又離開，要算擦過")
+	pass_by.call(tally, 5001.0, RunTally.GRAZE_GAP - 2.0)
+	_check(tally.grazes == 1, "同一顆鋸齒一局只算一次")
+	pass_by.call(tally, 5002.0, RunTally.GRAZE_GAP - 2.0)
+	_check(tally.grazes == 2, "換一顆要再算")
+	saw.setup(Obstacle.Kind.SAW, Vector2(5003, 300), 34.0)
+	tally.step(0.01, frog, [saw])
+	_check(tally.grazes == 2, "還貼在旁邊沒離開，先不算")
+	saw.queue_free()
+
+	tally = RunTally.new()
+	for part: int in [6, 6]:
+		frog.state = Frog.PlayerState.SWINGING
+		for i in part * 10:
+			tally.step(0.1, frog, [])
+		frog.state = Frog.PlayerState.FLYING
+		tally.step(0.1, frog, [])
+	_check(absf(tally.longest_hang - 6.0) < 0.01, "掛著的時間放手就要重算")
+	main.restart()
+
+
+## 只有這一項條件成立時，應該剛好拿到這些
+func _done(setup: Dictionary) -> Array[String]:
+	var tally := RunTally.new()
+	tally.laps = setup.get("laps", 0)
+	tally.doubles = setup.get("doubles", 0)
+	tally.grazes = setup.get("grazes", 0)
+	tally.longest_hang = setup.get("hang", 0.0)
+	var meters: int = setup.get("meters", 10)
+	var best: int = setup.get("best", 1000)
+	return Achievements.done(tally, setup.get("grabs", 0), meters, best, meters > best, setup.get("attempts", 1))
+
+
+func _test_achievements() -> void:
+	print("[成就判定]")
+	_check(Achievements.LIST.size() == 15 and main.hud.Moment.BADGES.get_size() == Vector2(15 * 40, 80), "十五個成就，徽章圖也要十五格")
+	var base := ["dist_10"]
+	var cases := [
+		[{"meters": 9}, ["short_run"]], [{"meters": 10}, base],
+		[{"meters": 49}, base], [{"meters": 50}, base + ["dist_50"]],
+		[{"meters": 500}, base + ["dist_50", "dist_100", "dist_200", "dist_500"]],
+		[{"laps": 1}, base + ["flip"]], [{"laps": 2, "doubles": 1}, base + ["flip", "flip_double"]],
+		[{"laps": 9}, base + ["flip"]], [{"laps": 10}, base + ["flip", "flip_ten"]],
+		[{"grazes": 1}, base + ["graze"]], [{"grazes": 5}, base + ["graze", "graze_five"]],
+		[{"grabs": 29}, base], [{"grabs": 30}, base + ["grab_30"]],
+		[{"meters": 40, "best": 43}, base + ["so_close"]], [{"meters": 40, "best": 44}, base],
+		[{"meters": 40, "best": 39}, base], [{"meters": 3, "best": 0}, ["short_run"]],
+		[{"attempts": 99}, base], [{"attempts": 100}, base + ["try_100"]],
+		[{"hang": 9.9}, base], [{"hang": 10.0}, base + ["hang_10"]],
+	]
+	var wrong := ""
+	for c: Array in cases:
+		if _done(c[0]) != Array(c[1], TYPE_STRING, "", null):
+			wrong = "%s 拿到 %s" % [c[0], _done(c[0])]
+	_check(wrong == "", "成就門檻要剛好：%s" % wrong)
+
+
+## 開一局，讓它停在這個距離就死
+func _end_at(pixels: float) -> void:
+	main.restart()
+	_last_tap_reset()
+	main.handle_press()
+	main.distance = pixels
+	main._game_over()
+
+
+# ---- 大場面：破紀錄或拿到新成就才出，不拖慢重來 ----
+func _test_moment() -> void:
+	print("[大場面]")
+	var was_loaded: bool = Ads.loaded
+	Ads.loaded = true
+	var moment: Control = main.hud._moment
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	_have(6400.0, ["dist_10"])
+	_end_at(7200.0)
+	_check(moment.visible and not main.hud._panel.visible, "破紀錄要出大場面，不放平常的面板")
+	_check(moment._title.text == "新紀錄！" and moment._meters.text == "72 m" and moment._points.text == "720 分", "大場面要有公尺和分數")
+	_check(moment._cards.get_child_count() == 1 and GameState.achievements == ["dist_10", "dist_50"], "這一局拿到的成就要有卡片，也要記下來")
+	_check(main.RETRY_DELAY == 0.6, "重來要等的時間不能變長")
+	for i in 60:
+		await _tick()
+	_touch(Vector2(150, 600))
+	_check(main.phase == Main.Phase.GAME_OVER, "半秒內還不能重來（防手滑）")
+	for i in 14:
+		await _tick()
+	_touch(moment._cards.get_child(0).get_global_rect().get_center())
+	_check(main.phase == Main.Phase.READY and not moment.visible, "過 0.6 秒按在卡片上也要能重來，大場面馬上收掉")
+	_check(not moment._pop.is_valid() and moment._cards.get_child_count() == 0, "重來時動畫和卡片都要收乾淨")
+
+	_end_at(5000.0)
+	_check(not moment.visible and main.hud._panel.visible, "沒破紀錄、沒有新成就，就是平常的面板")
+	_have(6400.0, ["dist_10", "dist_50"])
+	_end_at(500.0)
+	_check(moment.visible and moment._title.text == "拿到成就！", "只有新成就沒破紀錄，標題要寫拿到成就")
+	_have(6400.0, _all_ids())
+	_end_at(7200.0)
+	_check(moment.visible and not moment._cards.visible, "只破紀錄沒新成就，不放卡片")
+
+	# 一次拿很多個：排得下的放卡片，其他寫還有幾個
+	_have(0.0, [])
+	_end_at(120000.0)
+	for i in 74:
+		await _tick()
+	await get_tree().process_frame
+	var cards: Array = moment._cards.get_children()
+	var more: Label = cards[-1].get_child(0)
+	_check(cards.size() >= 3 and more.text == "還有\n%d 個" % (5 - (cards.size() - 1)), "放不下的要寫還有幾個")
+	_check(cards[0].get_global_rect().position.x >= 24.0 and cards[-1].get_global_rect().end.x <= screen.x - 24.0, "卡片不能超出畫面")
+	var guard: Rect2 = Ads.banner_rect().grow(Ads.GUARD)
+	var clear := true
+	for part: Control in [moment._cheer, moment._title, moment._meters, moment._points] + cards:
+		clear = clear and not guard.intersects(part.get_global_rect())
+	_check(clear, "橫幅和它旁邊不算重來的範圍，不該擠到大場面")
+	_check(cards[0].get_global_rect().end.y + 12.0 <= main.hud._hint.get_global_rect().end.y - 45.0, "卡片不能壓到再來一次的提示字")
+	_touch(Vector2(screen.x * 0.5, 40.0))
+	_check(main.phase == Main.Phase.GAME_OVER, "大場面時按到廣告也不該重來")
+	_touch(moment._cheer.get_global_rect().get_center())
+	_check(main.phase == Main.Phase.READY, "按在青蛙身上也要能重來")
+	Ads.loaded = was_loaded
+
+
+## 準備起跳時右上角的「成就」：做法跟隱私與授權一樣
+func _test_badge_page() -> void:
+	print("[成就頁]")
+	var hud: CanvasLayer = main.hud
+	_have(6400.0, ["dist_10", "dist_50", "flip", "short_run"])
+	main.restart()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var box: Rect2 = hud._badges.get_global_rect()
+	var at := box.get_center()
+	_check(hud._badges_label.text == "成就 4/15", "入口要寫拿到幾個")
+	_check(hud._legal.get_global_rect().position.x - box.end.x >= 24.0, "成就和隱私與授權中間至少留 24")
+	_check(hud.is_on_badges(at) and not hud.is_on_legal(at), "兩顆按鈕的範圍不能疊到")
+	_touch(at)
+	_check(main.phase == Main.Phase.READY and not hud.is_page_open(), "按下去不該起跳，也還不能打開")
+	_lift(at)
+	_check(hud._badge_page.visible and not hud._legal_page.visible, "放開才打開成就頁")
+	_check(hud._badge_page._grid.get_child_count() == 15 and hud._badge_page._title.text == "成就 4/15", "成就頁要有十五個")
+	_touch(Vector2(200, 400))
+	_check(main.phase == Main.Phase.READY, "成就頁開著，按哪裡都不該起跳")
+	hud._badge_page.hide()
+	_touch(at)
+	_lift(Vector2(200, 400))
+	_check(main.phase == Main.Phase.READY and not hud.is_page_open(), "按了滑開再放手，當作取消")
+	_touch(Vector2(200, 400))
+	_check(main.phase == Main.Phase.PLAYING and not hud.is_on_badges(at), "按其他地方照樣起跳，玩的時候入口要收起來")
 
 
 # ---- 飛很遠：物件數不會一直長、每個接點都搆得到 ----

@@ -10,8 +10,12 @@ const SHOTS := {
 	"saws": [101, 1477],
 	"flip": [11, 360],
 	"thorns": [55, 1530],
-	"over": [88, 1080],
+	"over": [97, 2454],
 }
+## 拍大場面之前假裝玩到這裡：最高 64 m、這些成就拿過了，這一局飛到 102 m、擦過一顆鋸齒
+const OVER_BEST := 6400.0
+const OVER_TRIES := 37
+const OVER_HAD: Array[String] = ["dist_10", "dist_50", "flip", "flip_double", "flip_ten", "short_run", "so_close"]
 const UNITS := Vector2i(1564, 720)
 const SCALE := 2
 
@@ -62,6 +66,9 @@ func _play(s: int, wanted: Dictionary, limit: float) -> void:
 			_report(s, n)
 		if wanted.has(n):
 			if wanted[n] == "over":
+				GameState.best_distance = OVER_BEST
+				GameState.attempts = OVER_TRIES
+				GameState.achievements = OVER_HAD.duplicate()
 				main._game_over()
 				await _wait_frames(150)
 			else:
