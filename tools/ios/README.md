@@ -30,4 +30,4 @@
 
 版號在 `export_presets.cfg` 的 `short_version`。圖示是 `python tools/make_icon.py` 產生的 `assets/art/app_icon.png`。
 
-死亡畫面上方接了 AdMob 橫幅，現在用 Google 的測試廣告。換正式廣告要一起改兩個編號：`autoload/ads.gd` 的 `BANNER_UNIT_ID`、`project.godot` 的 `admob/general/ios/app_id`。
+死亡畫面上方接了 AdMob 橫幅，2026-12-24 起是正式廣告，試玩時不要點。編號在兩個地方，要一起改：`autoload/ads.gd` 的 `BANNER_UNIT_ID`、`project.godot` 的 `admob/general/ios/app_id`。

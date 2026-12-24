@@ -1,5 +1,12 @@
 # 青蛙擺盪 交接（2026-12-20，TestFlight 第二版 build 5 已上傳，等多米真機試玩）
 
+## 2026-12-24：多米說玩法成熟、準備上架（這段跟下面衝突時以這段為準）
+- 本機都做好、已提交，**沒推 GitHub、沒出 TestFlight、沒碰後台**。接下來的順序在 docs/上架資料.md「四、順序」，等多米點頭。
+- 做了：開機畫面換紫金狗狗徽章黑底；廣告換正式編號；版號 1.0.0；準備起跳時右上角「隱私與授權」（scripts/ui/license_page.gd）；商店文字 tools/ios/asc_listing.json；截圖五張 tools/ios/store/6.9；後台工具 .github/workflows/asc.yml（從左右為難搬來，沒連過真的 Apple）；打包改 macos-26-intel。
+- 網頁在 E:\domyweb-main 的本機分支 frogswing-pages（d46aca1），沒推沒部署。
+- 沒驗：真機上的正式廣告、說明頁在手機上能不能滑、隱私政策鈕開網頁、靜音鍵。這版還沒在雲端編譯過。
+- emulate_mouse_from_touch 改成 true，說明頁的按鈕和捲動才收得到手指；遊戲本身只收 ScreenTouch，不受影響。
+
 ## 現況
 - Godot 4.7.2，橫式 1280x720，GDScript。規格書原文在 docs/規格書.md。Phase 1–4 與難度表都做完，等多米試玩。
 - 操作定案「按住式」：按住黏著、放手飛出去、再按住黏下一個。多米 2026-12-20 說手感可以，**物理不要再動**。

@@ -16,7 +16,7 @@ config/features=PackedStringArray("4.7", "Mobile")
 
 [admob]
 
-general/ios/app_id="ca-app-pub-3940256099942544~1458002511"
+general/ios/app_id="ca-app-pub-7643759977011671~2530776949"
 
 [autoload]
 
@@ -35,7 +35,7 @@ window/handheld/orientation=4
 [input_devices]
 
 pointing/emulate_touch_from_mouse=true
-pointing/emulate_mouse_from_touch=false
+pointing/emulate_mouse_from_touch=true
 
 [physics]
 

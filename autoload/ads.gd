@@ -12,9 +12,9 @@ const FONT := preload("res://assets/fonts/Cubic_11.ttf")
 const INK := Color("543847")
 const PAPER := Color("f5f5f5")
 
-## Google 公開的 iOS 測試橫幅。多米看過 TestFlight 才換成正式編號；
+## 2026-12-24 起是正式廣告。試玩時不要點，點自己的廣告 AdMob 帳號可能被停權。
 ## App ID 在 project.godot 的 admob/general/ios/app_id，兩個要一起換
-const BANNER_UNIT_ID := "ca-app-pub-3940256099942544/2934735716"
+const BANNER_UNIT_ID := "ca-app-pub-7643759977011671/1910317073"
 ## 橫幅的大小，單位是 iPhone 的點
 const AD_POINTS := Vector2(320, 50)
 ## 沒載到時，隔這麼久才准再要一次

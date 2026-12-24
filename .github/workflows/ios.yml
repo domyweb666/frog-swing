@@ -59,7 +59,8 @@ jobs:
     needs: check-secrets
     if: ${{ always() && (needs.check-secrets.result == 'success' || inputs.compile_only) }}
     # Apple 只收 iOS 26 SDK（Xcode 26）編的 app
-    runs-on: macos-26
+    # 用 Intel 的機器：arm64 的常排幾小時還排不到
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       BUILD_NUMBER: ${{ github.run_number }}
@@ -131,8 +132,14 @@ jobs:
           grep -E -A4 "ERROR|AdMob" import.log export.log || true
           if grep -E "Project export for preset .* failed" export.log; then exit 1; fi
           plutil -lint build/frog.xcodeproj/project.pbxproj
-          # 廣告的 App ID 沒進 Info.plist，app 一開就會閃退，先擋下來
-          grep -A1 GADApplicationIdentifier build/frog/frog-Info.plist
+          # 廣告的 App ID 沒進 Info.plist，app 一開就會閃退；是測試編號就不能上架。都先擋下來
+          [ "$(plutil -extract GADApplicationIdentifier raw build/frog/frog-Info.plist)" = "ca-app-pub-7643759977011671~2530776949" ] \
+            || { echo "::error::Info.plist 的 AdMob 編號不對或沒有"; exit 1; }
+          # Godot 的範本一定會帶這三個用途說明，留空的話上傳可能被 Apple 擋（遊戲其實不會用到）
+          for KEY in NSCameraUsageDescription NSMicrophoneUsageDescription NSPhotoLibraryUsageDescription; do
+            [ -n "$(plutil -extract "$KEY" raw build/frog/frog-Info.plist)" ] \
+              || { echo "::error::Info.plist 的 $KEY 是空的"; exit 1; }
+          done
 
       - name: 只編譯（不簽章）
         if: ${{ inputs.compile_only }}

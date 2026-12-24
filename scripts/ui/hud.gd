@@ -2,6 +2,7 @@ extends CanvasLayer
 ## 畫面上的字：距離（上方置中的大數字）、最高紀錄、時間、嘗試次數、標題、開始提示、結束面板。
 
 const PX := 3.0
+const LicensePage := preload("res://scripts/ui/license_page.gd")
 const FONT := preload("res://assets/fonts/Cubic_11.ttf")
 const DIGITS := preload("res://assets/art/digits.png")
 const TITLE := preload("res://assets/art/title.png")
@@ -20,6 +21,8 @@ var _title: TextureRect
 var _hint: Label
 var _panel: PanelContainer
 var _result: Label
+var _legal: PanelContainer
+var _legal_page: CanvasLayer
 
 var _score_text := "0m"
 
@@ -79,6 +82,27 @@ func _ready() -> void:
 	_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_panel.visible = false
 
+	# 隱私與授權的入口：只在準備起跳時出現，放右上角，離拇指最遠
+	_legal = PanelContainer.new()
+	_legal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var legal_style := _panel_style()
+	legal_style.content_margin_left = 21
+	legal_style.content_margin_right = 21
+	legal_style.content_margin_top = 15
+	legal_style.content_margin_bottom = 15
+	_legal.add_theme_stylebox_override("panel", legal_style)
+	_legal.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_legal.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_legal.offset_right = -60
+	_legal.offset_left = -60
+	_legal.offset_top = 27
+	root.add_child(_legal)
+	var legal_label := _label(_legal, 24, OUTLINE)
+	legal_label.add_theme_constant_override("outline_size", 0)
+	legal_label.text = "隱私與授權"
+	_legal_page = LicensePage.new()
+	add_child(_legal_page)
+
 
 ## 米黃色面板：深色外框、裡面一圈亮邊，都是一顆像素粗
 func _panel_style() -> StyleBoxTexture:
@@ -123,7 +147,22 @@ func _draw_score() -> void:
 		x += step
 
 
+## 按在「隱私與授權」上：是想看說明，不是想起跳
+func is_on_legal(point: Vector2) -> bool:
+	return _legal.visible and _legal.get_global_rect().grow(12.0).has_point(point)
+
+
+func open_legal() -> void:
+	_legal_page.open()
+
+
+## 說明頁蓋著的時候，遊戲不收任何按鍵
+func is_legal_open() -> bool:
+	return _legal_page.visible
+
+
 func show_ready(show_title: bool) -> void:
+	_legal.visible = true
 	_panel.visible = false
 	_title.visible = show_title
 	# 有標題時數字先收起來，免得疊在一起
@@ -137,6 +176,7 @@ func show_ready(show_title: bool) -> void:
 
 
 func show_playing() -> void:
+	_legal.visible = false
 	_title.visible = false
 	_score.visible = true
 	_hint.visible = false

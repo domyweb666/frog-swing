@@ -46,6 +46,7 @@ func _ready() -> void:
 	await _test_bot_runs()
 	await _test_restart()
 	await _test_ad_banner()
+	await _test_legal_page()
 	_test_attempts()
 	await _test_soak()
 	print("")
@@ -561,6 +562,39 @@ func _test_attempts() -> void:
 	GameState.save_path = GameState.SAVE_PATH
 	GameState.attempts = before
 	GameState.best_distance = best
+
+
+## 準備起跳時右上角的「隱私與授權」：按它不起跳，開著的時候遊戲不動
+func _test_legal_page() -> void:
+	print("[隱私與授權頁]")
+	var hud: CanvasLayer = main.hud
+	main.restart()
+	await get_tree().process_frame
+	var at: Vector2 = hud._legal.get_global_rect().get_center()
+	_check(hud.is_on_legal(at), "準備起跳時右上角要有隱私與授權")
+	_touch(at)
+	_check(main.phase == Main.Phase.READY and not hud.is_legal_open(), "按下去不該起跳，也還不能打開")
+	_lift(at)
+	_check(hud.is_legal_open() and main.phase == Main.Phase.READY, "放開才打開說明頁")
+	var texts := ""
+	for l in hud._legal_page._list.get_children():
+		texts += l.text
+	_check(texts.contains("Poing Studios") and texts.contains("Cubic 11") and texts.contains("Juan Linietsky"), "字型、廣告外掛、引擎的授權都要讀得到")
+	_touch(Vector2(200, 400))
+	_check(main.phase == Main.Phase.READY, "說明頁開著，按哪裡都不該起跳")
+	hud._legal_page.hide()
+	_touch(at)
+	_lift(Vector2(200, 400))
+	_check(main.phase == Main.Phase.READY and not hud.is_legal_open(), "按了滑開再放手，當作取消")
+	_touch(Vector2(200, 400))
+	_check(main.phase == Main.Phase.PLAYING and not hud.is_on_legal(at), "按其他地方照樣起跳，玩的時候入口要收起來")
+
+
+func _lift(at: Vector2) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.position = at
+	ev.pressed = false
+	main._unhandled_input(ev)
 
 
 func _last_tap_reset() -> void:

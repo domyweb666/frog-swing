@@ -24,6 +24,8 @@ var elapsed := 0.0
 var _start := Vector2.ZERO
 var _over_time := 0.0
 var _last_tap_frame := -1
+## 這次是按在「隱私與授權」上，放開才打開
+var _is_pressing_legal := false
 var _is_new_record := false
 ## 已經提示過第幾個 50 公尺
 var _milestone := 0
@@ -75,12 +77,21 @@ func restart() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if hud.is_legal_open():
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			_is_pressing_legal = phase == Phase.READY and hud.is_on_legal(event.position)
+			if _is_pressing_legal:
+				return
 			# 死掉的畫面上按到廣告，不算再來一次
 			if phase == Phase.GAME_OVER and Ads.blocks(event.position):
 				return
 			handle_press()
+		elif _is_pressing_legal:
+			_is_pressing_legal = false
+			if hud.is_on_legal(event.position):
+				hud.open_legal()
 		else:
 			handle_lift()
 	elif event is InputEventKey and not event.echo:
