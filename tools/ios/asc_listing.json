@@ -1,7 +1,7 @@
 {
   "locale": "zh-Hant",
   "versionString": "1.0.0",
-  "releaseType": "MANUAL",
+  "releaseType": "AFTER_APPROVAL",
   "usesIdfa": false,
   "copyright": "2026 多米",
   "contentRightsDeclaration": "USES_THIRD_PARTY_CONTENT",
