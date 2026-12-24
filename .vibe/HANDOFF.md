@@ -1,10 +1,13 @@
 # 青蛙擺盪 交接（2026-12-20，TestFlight 第二版 build 5 已上傳，等多米真機試玩）
 
-## 2026-12-24：多米說玩法成熟、準備上架（這段跟下面衝突時以這段為準）
-- 本機都做好、已提交，**沒推 GitHub、沒出 TestFlight、沒碰後台**。接下來的順序在 docs/上架資料.md「四、順序」，等多米點頭。
-- 做了：開機畫面換紫金狗狗徽章黑底；廣告換正式編號；版號 1.0.0；準備起跳時右上角「隱私與授權」（scripts/ui/license_page.gd）；商店文字 tools/ios/asc_listing.json；截圖五張 tools/ios/store/6.9；後台工具 .github/workflows/asc.yml（從左右為難搬來，沒連過真的 Apple）；打包改 macos-26-intel。
-- 網頁在 E:\domyweb-main 的本機分支 frogswing-pages（d46aca1），沒推沒部署。
-- 沒驗：真機上的正式廣告、說明頁在手機上能不能滑、隱私政策鈕開網頁、靜音鍵。這版還沒在雲端編譯過。
+## 2026-12-24：準備上架 1.0.0，中途暫停等結尾定案（這段跟下面衝突時以這段為準）
+- **現在卡在**：多米覺得結尾草率，想看成就和分數的版本再決定要不要加。他喜歡現在的節奏（不用等、馬上下一局），不確定要不要放比較重的結尾。畫布：https://claude.ai/artifact/WasKyMx7v2pstdcm2a2sbT ，A 照舊加料（我推薦）、B 破紀錄或拿到成就才出大場面、C 每局完整結算頁，另有成就頁 15 個和一塊可以按的節奏試玩（我沒實際按過）。**遊戲程式還沒動，等他選。**
+- 分數草案：1 m 10 分、翻一整圈 50、一次轉兩圈 120、擦過鋸齒 30。數字和成就門檻沒用模擬玩家跑過，選定後先跑 tests/sim 再定。
+- 選了要加：做完要重拍截圖第五張、改 tools/ios/asc_listing.json 的描述、改 domyweb 的隱私頁與支援頁（寫了「只存最遠距離、嘗試次數」「沒有成就」），再出新的 TestFlight（tf-4）。
+- 選了不加：直接接 docs/上架資料.md「四、順序」第 3 步的 fill、media。
+- 多米 2026-12-24 已同意：網頁上線、出 TestFlight、填後台。網頁已上線（兩頁 200）；GitHub main 已推；tf-3 已推（run 51474947738，寫這段時還在排 Mac，結果要自己查）；後台只跑過 check（沒改任何東西），**fill 和 media 因為結尾可能改而暫停**。submit 一定要他再說一次。
+- 做了：開機畫面換紫金狗狗徽章黑底；廣告換正式編號；版號 1.0.0；準備起跳時右上角「隱私與授權」（scripts/ui/license_page.gd）；商店文字 tools/ios/asc_listing.json；截圖五張 tools/ios/store/6.9；後台工具 .github/workflows/asc.yml（從左右為難搬來，check 連過真的 Apple，正常）；打包改 macos-26-intel。
+- 沒驗：真機上的正式廣告、說明頁在手機上能不能滑、隱私政策鈕開網頁、靜音鍵。雲端編譯看 tf-3 的結果。
 - emulate_mouse_from_touch 改成 true，說明頁的按鈕和捲動才收得到手指；遊戲本身只收 ScreenTouch，不受影響。
 
 ## 現況
