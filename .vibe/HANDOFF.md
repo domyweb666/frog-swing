@@ -1,16 +1,13 @@
 # 青蛙擺盪 交接（2026-12-20，TestFlight 第二版 build 5 已上傳，等多米真機試玩）
 
-## 2026-12-24：準備上架 1.0.0，中途暫停等結尾定案（這段跟下面衝突時以這段為準）
-- **多米 2026-12-24 選 B 大場面**（畫布 https://claude.ai/artifact/WasKyMx7v2pstdcm2a2sbT 的 Moment；平常一局留以前的舊面板四行字不動，Light 和 C 都不做）。重來維持 0.6 秒後按哪裡都行。
-- 兩個子代理在做，寫這段時還沒回報：一個改遊戲（結尾、分數、15 個成就、成就頁、商店截圖第五張，本機 commit），一個改 E:\domyweb-main 的 frogswing 隱私頁與支援頁（本機 main commit，沒推）。新對話先 git log、git status 看兩邊做到哪。
-- 多米 2026-12-24 定「以前的面板＋B」，已通知做遊戲的子代理。
-- 都好了之後：看截圖、跑自動試玩、改 asc_listing.json 描述、推網頁、推 GitHub 與 tf-4、asc.yml 跑 fill 和 media。submit 先問。
-- 分數草案：1 m 10 分、翻一整圈 50、一次轉兩圈 120、擦過鋸齒 30。數字和成就門檻沒用模擬玩家跑過，選定後先跑 tests/sim 再定。
-- 選了要加：做完要重拍截圖第五張、改 tools/ios/asc_listing.json 的描述、改 domyweb 的隱私頁與支援頁（寫了「只存最遠距離、嘗試次數」「沒有成就」），再出新的 TestFlight（tf-4）。
-- 選了不加：直接接 docs/上架資料.md「四、順序」第 3 步的 fill、media。
-- 多米 2026-12-24 已同意：網頁上線、出 TestFlight、填後台。網頁已上線（兩頁 200）；GitHub main 已推；tf-3 已推（run 51474947738，寫這段時還在排 Mac，結果要自己查）；後台只跑過 check（沒改任何東西），**fill 和 media 因為結尾可能改而暫停**。submit 一定要他再說一次。
-- 做了：開機畫面換紫金狗狗徽章黑底；廣告換正式編號；版號 1.0.0；準備起跳時右上角「隱私與授權」（scripts/ui/license_page.gd）；商店文字 tools/ios/asc_listing.json；截圖五張 tools/ios/store/6.9；後台工具 .github/workflows/asc.yml（從左右為難搬來，check 連過真的 Apple，正常）；打包改 macos-26-intel。
-- 沒驗：真機上的正式廣告、說明頁在手機上能不能滑、隱私政策鈕開網頁、靜音鍵。雲端編譯看 tf-3 的結果。
+## 2026-12-24：上架 1.0.0，只剩真機、錄影、隱私問卷、送審（這段跟下面衝突時以這段為準）
+- **做完的**：開機徽章、正式廣告、隱私與授權頁、結尾改版（平常一局留舊面板；破紀錄或拿到成就出大場面 scripts/ui/moment.gd；分數 scripts/game/run_tally.gd；15 個成就 scripts/game/achievements.gd；成就頁 scripts/ui/badge_page.gd）。重來維持 0.6 秒後按哪裡都行，多米很在意，不要變慢。自動試玩 147 項全過。
+- **線上**：兩個網頁已上線並對過新內容；GitHub main 已推；商店後台 fill 和 media 都跑過，讀回來一致（143 區、設成通過後手動上架、審查影片還沒有）。tf-3（舊結尾）已上傳。tf-4（新結尾，run 51479827883）寫這段時還在排 Mac，要自己查；送審用 tf-4 的建置。
+- **等多米**：真機看 tf-4（測試說明在 tools/ios/testflight_notes.txt）；錄影存 tools/ios/store/review.mp4；登入 App Store Connect 填 App 隱私問卷並按發佈。步驟在 docs/上架資料.md。
+- 之後：影片推上去、再跑一次 media、submit 填 tf-4 的建置號。**submit 一定要多米再說一次。**
+- 成就門檻：體操選手從 10 圈改成 50 圈（模擬第一局就拿到）。離地了、翻身、頭有點暈第一局幾乎必拿，當見面禮留著。最高分有存但畫面上沒地方看。只拿成就沒破紀錄時沒有音效。
+- 改分數、成就數量或按鈕位置時，domyweb 的 frogswing 支援頁、隱私頁和 asc_listing.json 要一起改。
+- 沒驗：真機上的正式廣告、說明頁在手機上能不能滑、隱私政策鈕開網頁、靜音鍵。tf-3 雲端編譯過。
 - emulate_mouse_from_touch 改成 true，說明頁的按鈕和捲動才收得到手指；遊戲本身只收 ScreenTouch，不受影響。
 
 ## 現況
